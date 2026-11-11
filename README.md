@@ -38,3 +38,12 @@ Ya trae cargadas las 122 pruebas del **Campeonato Provincial de Velocidad – Ge
 - **⬇ PNG**: guarda el cartel como imagen 1920×1080.
 
 Todo se guarda solo en el navegador. Hacé una **copia de seguridad (.json)** antes de cambiar de computadora.
+
+## Programa para Windows (.exe)
+La carpeta `app/` arma el programa de escritorio (no necesita navegador ni internet):
+```
+cd app
+npm install
+npm run windows      # genera dist/Carga de Canchas-win32-x64/Carga de Canchas.exe
+```
+También `npm run mac` y `npm run linux`. Instrucciones para el usuario en `app/LEEME-windows.txt`.

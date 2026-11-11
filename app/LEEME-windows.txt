@@ -1,0 +1,15 @@
+CARGA DE CANCHAS - Programa para Windows
+========================================
+
+1. Descomprimí esta carpeta completa (clic derecho en el ZIP -> "Extraer todo").
+2. Abrí la carpeta y hacé doble clic en "Carga de Canchas.exe".
+   - La primera vez Windows puede mostrar "Windows protegió su PC":
+     tocá "Más información" -> "Ejecutar de todas formas".
+3. No necesita internet ni instalar nada. Los datos se guardan solos.
+
+Transmitir con OBS / Streamlabs:
+- En el programa tocá "Abrir pantalla". Se abre la ventana "PANTALLA - Carga de Canchas".
+- En OBS: Fuente -> "Captura de ventana" -> elegí "PANTALLA - Carga de Canchas".
+- Con fondo "Verde chroma" (pestaña Diseño) + filtro "Clave de croma" el cartel queda sobre la cámara.
+
+Tip: podés crear un acceso directo en el escritorio (clic derecho en el .exe -> Enviar a -> Escritorio).

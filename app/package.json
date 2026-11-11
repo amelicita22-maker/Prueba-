@@ -1,0 +1,19 @@
+{
+  "name": "carga-canchas",
+  "productName": "Carga de Canchas",
+  "version": "1.0.0",
+  "description": "Carga de canchas de regatas y cartel para la transmisión",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "copiar": "node -e \"require('fs').copyFileSync('../index.html','index.html')\"",
+    "windows": "npm run copiar && electron-packager . \"Carga de Canchas\" --platform=win32 --arch=x64 --out=dist --overwrite --asar --ignore=dist",
+    "mac": "npm run copiar && electron-packager . \"Carga de Canchas\" --platform=darwin --arch=universal --out=dist --overwrite --asar --ignore=dist",
+    "linux": "npm run copiar && electron-packager . \"Carga de Canchas\" --platform=linux --arch=x64 --out=dist --overwrite --asar --ignore=dist"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "electron": "33.4.11"
+  }
+}
