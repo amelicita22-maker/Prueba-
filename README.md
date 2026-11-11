@@ -44,6 +44,7 @@ La carpeta `app/` arma el programa de escritorio (no necesita navegador ni inter
 ```
 cd app
 npm install
-npm run windows      # genera dist/Carga de Canchas-win32-x64/Carga de Canchas.exe
+npm run exe          # genera dist-exe/Carga-de-Canchas.exe (un solo archivo, portable)
+npm run windows      # alternativa: carpeta dist/Carga de Canchas-win32-x64/
 ```
 También `npm run mac` y `npm run linux`. Instrucciones para el usuario en `app/LEEME-windows.txt`.

@@ -10,10 +10,42 @@
     "copiar": "node -e \"require('fs').copyFileSync('../index.html','index.html')\"",
     "windows": "npm run copiar && electron-packager . \"Carga de Canchas\" --platform=win32 --arch=x64 --out=dist --overwrite --asar --ignore=dist",
     "mac": "npm run copiar && electron-packager . \"Carga de Canchas\" --platform=darwin --arch=universal --out=dist --overwrite --asar --ignore=dist",
-    "linux": "npm run copiar && electron-packager . \"Carga de Canchas\" --platform=linux --arch=x64 --out=dist --overwrite --asar --ignore=dist"
+    "linux": "npm run copiar && electron-packager . \"Carga de Canchas\" --platform=linux --arch=x64 --out=dist --overwrite --asar --ignore=dist",
+    "exe": "npm run copiar && electron-builder --win portable nsis --x64"
   },
   "devDependencies": {
     "@electron/packager": "20.3.0",
-    "electron": "33.4.11"
-  }
+    "electron": "33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "ar.canotaje.cargacanchas",
+    "productName": "Carga de Canchas",
+    "directories": {
+      "output": "dist-exe"
+    },
+    "files": [
+      "main.js",
+      "index.html",
+      "package.json"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        "portable",
+        "nsis"
+      ]
+    },
+    "portable": {
+      "artifactName": "Carga-de-Canchas.exe"
+    },
+    "nsis": {
+      "artifactName": "Instalar-Carga-de-Canchas.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Carga de Canchas"
+    }
+  },
+  "author": "Carga de Canchas"
 }
