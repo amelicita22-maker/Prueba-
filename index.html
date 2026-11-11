@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carga de Canchas</title>
+<style>
+:root{
+  --bg:#0f1720; --panel:#17212c; --panel2:#1e2a37; --line:#2b3a4a; --txt:#e6edf3; --muted:#8fa3b8;
+  --acc:#2f9be0; --acc2:#1b6fa8; --ok:#2fb36d; --warn:#e0a52f; --bad:#d9534f;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{background:#0c131b;border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);border-color:var(--acc)}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc2);border-color:var(--acc)}
+button.ok{background:#1d6b45;border-color:var(--ok)}
+button.bad{background:#5a2523;border-color:var(--bad)}
+button.sm{padding:3px 7px;font-size:12px}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0 12px 0 0}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button.on{background:var(--acc2);border-color:var(--acc)}
+.spacer{flex:1}
+.aire{display:flex;gap:6px;align-items:center}
+.livebadge{background:var(--bad);color:#fff;font-weight:700;border-radius:4px;padding:2px 6px;font-size:12px}
+.livebadge.off{background:#555}
+main{display:flex;height:calc(100% - 51px)}
+aside{width:300px;min-width:240px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+aside .top{padding:8px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+#lista{overflow:auto;flex:1}
+.item{padding:6px 10px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:6px;align-items:center}
+.item:hover{background:var(--panel2)}
+.item.sel{background:#203247;box-shadow:inset 3px 0 0 var(--acc)}
+.item.live .t::before{content:"● ";color:var(--bad)}
+.item .t{flex:1;min-width:0}
+.item .t b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .t small{color:var(--muted)}
+.item .n{font-size:11px;color:var(--muted)}
+section.view{flex:1;overflow:auto;padding:12px;display:none}
+section.view.on{display:block}
+.cols{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.editor{flex:1 1 520px;min-width:340px}
+.prevw{flex:1 1 480px;min-width:320px;position:sticky;top:0}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:8px}
+.row>label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.grow{flex:1}
+table{border-collapse:collapse;width:100%}
+th,td{padding:3px 4px;text-align:left}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.c{width:44px;text-align:center;font-weight:700;font-size:18px}
+#lanes input{text-transform:var(--tt,none)}
+.preview{position:relative;width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;border:1px solid var(--line);
+  background:repeating-conic-gradient(#3a3a3a 0 25%,#2a2a2a 0 50%) 0 0/24px 24px}
+.preview svg{position:absolute;inset:0;width:100%;height:100%}
+.help{color:var(--muted);font-size:12px}
+.kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px;background:#0c131b}
+textarea{min-height:160px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.ptable td input,.ptable td select{padding:3px 5px}
+.ptable tr:nth-child(even){background:#141d27}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.grid2 label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+h2{font-size:15px;margin:0 0 8px}
+h3{font-size:13px;margin:14px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#203247;border:1px solid var(--acc);padding:8px 14px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+/* ---- Modo pantalla (ventana para transmitir) ---- */
+body.pantalla{background:#000;overflow:hidden}
+body.pantalla header,body.pantalla main{display:none}
+#pantalla{display:none}
+body.pantalla #pantalla{display:block;position:fixed;inset:0}
+#pantalla svg{width:100%;height:100%;display:block}
+body.pantalla.transp{background:transparent}
+@media (max-width:800px){
+  main{flex-direction:column;height:auto}
+  aside{width:auto;max-height:260px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛶 Carga de Canchas</h1>
+  <div class="tabs" id="tabs">
+    <button data-v="carga" class="on">Carga</button>
+    <button data-v="pruebas">Pruebas</button>
+    <button data-v="importar">Importar / Exportar</button>
+    <button data-v="config">Diseño</button>
+    <button data-v="ayuda">Ayuda</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="aire">
+    <span id="liveBadge" class="livebadge">AL AIRE</span>
+    <span id="liveTxt" class="help"></span>
+    <button id="btnPrev" title="Carrera anterior al aire (←)">◀</button>
+    <button id="btnNext" title="Siguiente carrera al aire (→)">▶</button>
+    <button id="btnOcultar" title="Ocultar/mostrar el cartel (tecla O)">Ocultar</button>
+    <button id="btnPantalla" class="pri" title="Abre la ventana que se captura en OBS">📺 Abrir pantalla</button>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <div class="top">
+      <button class="ok" id="btnNuevaSerie" title="Nueva serie de la misma prueba (Ctrl+Enter)">+ Serie</button>
+      <button id="btnNuevaPrueba" title="Serie 1 de la prueba siguiente">+ Prueba sig.</button>
+      <button id="btnLote" title="Crear varias series de una prueba">+ Varias</button>
+      <input id="filtro" placeholder="Buscar carrera, palista o club…">
+    </div>
+    <div id="lista"></div>
+  </aside>
+
+  <!-- CARGA -->
+  <section class="view on" id="v-carga">
+    <div class="cols">
+      <div class="card editor" id="editorCard">
+        <div class="row">
+          <label class="grow">Prueba
+            <select id="selPrueba"></select>
+          </label>
+          <label style="width:170px">Serie / Final
+            <input id="inSerie" list="dlSeries" placeholder="Serie 1">
+          </label>
+        </div>
+        <table id="lanes">
+          <thead><tr><th>Cancha</th><th>Palistas (separar con /)</th><th>Club</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="row" style="margin-top:10px">
+          <button class="pri" id="btnAlAire" title="Mandar esta carrera a la pantalla (F2)">▶ Mandar al aire</button>
+          <button id="btnPegar">📋 Pegar lista</button>
+          <button id="btnDuplicar">Duplicar</button>
+          <button id="btnLimpiar">Vaciar canchas</button>
+          <button id="btnPNG">⬇ PNG</button>
+          <div class="spacer"></div>
+          <button class="bad" id="btnBorrar">Borrar carrera</button>
+        </div>
+        <div id="pegarBox" style="display:none">
+          <p class="help">Pegá una línea por cancha. Sirve copiar de WhatsApp, Word o Excel. Ejemplos:<br>
+          <code>1 LISANDA FELIPE/FAVERO LUCIANO - CLUB REGATAS LA PLATA</code><br>
+          <code>2[TAB]CAMPILLO XAVIER/GALANT FAUSTO[TAB]CLUB DE REGATAS BARADERO</code> (columnas de Excel)<br>
+          Si no tiene número de cancha se ponen en orden 1, 2, 3…</p>
+          <textarea id="pegarTxt"></textarea>
+          <div class="row" style="margin-top:6px"><button class="ok" id="btnPegarOk">Cargar en las canchas</button><button id="btnPegarNo">Cancelar</button></div>
+        </div>
+        <p class="help" style="margin-top:10px">
+          <span class="kbd">Enter</span> pasa al siguiente casillero ·
+          <span class="kbd">Ctrl</span>+<span class="kbd">Enter</span> nueva serie ·
+          <span class="kbd">F2</span> mandar al aire ·
+          <span class="kbd">←</span><span class="kbd">→</span> anterior/siguiente al aire (fuera de los casilleros) ·
+          <span class="kbd">O</span> ocultar cartel.
+          Todo se guarda solo.
+        </p>
+      </div>
+      <div class="prevw">
+        <div class="card">
+          <h2>Vista previa (la que estás editando)</h2>
+          <div class="preview" id="preview"></div>
+          <p class="help">La ventana <b>📺 Abrir pantalla</b> muestra la carrera que está <b>AL AIRE</b>. Capturala en OBS / Streamlabs como "Captura de ventana".</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRUEBAS -->
+  <section class="view" id="v-pruebas">
+    <div class="card">
+      <h2>Lista de pruebas</h2>
+      <p class="help">Cargada del cronograma del Campeonato Provincial de Velocidad – General Villegas 2026. Podés cambiar números, nombres y orden. El número es el que sale en el cartel (ej. <b>19-</b> CADETES CABALLEROS K2 500). Si escribís algo en "Título personalizado" se usa eso en lugar del armado automático.</p>
+      <div class="row">
+        <button class="ok" id="btnAddPrueba">+ Agregar prueba</button>
+        <button id="btnRenumerar">Renumerar 1, 2, 3… en el orden actual</button>
+        <button class="bad" id="btnResetPruebas">Volver a la lista original del PDF</button>
+      </div>
+      <table class="ptable">
+        <thead><tr><th style="width:60px">N°</th><th>Categoría</th><th style="width:80px">Sexo</th><th style="width:100px">Bote</th><th style="width:90px">Distancia</th><th>Título personalizado</th><th>Así sale</th><th></th></tr></thead>
+        <tbody id="ptbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- IMPORTAR -->
+  <section class="view" id="v-importar">
+    <div class="cols">
+      <div class="card" style="flex:1 1 420px">
+        <h2>Planilla (Excel / CSV)</h2>
+        <p class="help">Si te mandan las inscripciones en planilla, cargalas todas de una vez. Columnas: <b>Prueba</b> (número) · <b>Serie</b> · <b>Cancha</b> · <b>Palistas</b> · <b>Club</b>. En Excel: "Guardar como → CSV (delimitado por punto y coma)".</p>
+        <div class="row">
+          <button id="btnPlantilla">⬇ Descargar planilla modelo</button>
+          <button id="btnExportCSV">⬇ Exportar todo a planilla</button>
+        </div>
+        <div class="row">
+          <label class="grow">Importar planilla CSV <input type="file" id="fileCSV" accept=".csv,.txt,text/csv"></label>
+        </div>
+        <p class="help">También podés pegar las filas copiadas directo de Excel acá:</p>
+        <textarea id="csvPaste" placeholder="19	Serie 2	1	LISANDA FELIPE/FAVERO LUCIANO	CLUB REGATAS LA PLATA"></textarea>
+        <div class="row" style="margin-top:6px"><button class="ok" id="btnCsvPaste">Importar filas pegadas</button></div>
+      </div>
+      <div class="card" style="flex:1 1 320px">
+        <h2>Copia de seguridad</h2>
+        <p class="help">Guarda todo (pruebas, carreras y diseño) en un archivo. Sirve para pasarlo a otra computadora.</p>
+        <div class="row">
+          <button id="btnBackup">⬇ Guardar copia (.json)</button>
+          <label class="grow">Abrir copia <input type="file" id="fileJSON" accept=".json"></label>
+        </div>
+        <h3>Imágenes</h3>
+        <div class="row"><button id="btnPNGall">⬇ Descargar PNG de todas las carreras</button></div>
+        <p class="help">Por si tu programa de transmisión trabaja con imágenes en vez de captura de ventana.</p>
+        <h3>Empezar de cero</h3>
+        <button class="bad" id="btnBorrarTodo">Borrar todas las carreras</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONFIG -->
+  <section class="view" id="v-config">
+    <div class="cols">
+      <div class="card" style="flex:1 1 420px">
+        <h2>Diseño del cartel</h2>
+        <div class="grid2">
+          <label>Cantidad de canchas <input type="number" id="cfCanchas" min="1" max="12"></label>
+          <label>Fondo
+            <select id="cfFondo">
+              <option value="imagen">Imagen (foto del lugar)</option>
+              <option value="chroma">Verde chroma (para recortar)</option>
+              <option value="color">Color liso</option>
+              <option value="transparente">Transparente</option>
+            </select>
+          </label>
+          <label>Color de fondo / chroma <input type="color" id="cfColorFondo"></label>
+          <label>Imagen de fondo <input type="file" id="cfImg" accept="image/*"></label>
+          <label>Logo (círculo) <input type="file" id="cfLogo" accept="image/*"></label>
+          <label>Color cuadro claro <input type="color" id="cfC1"></label>
+          <label>Color cuadro oscuro <input type="color" id="cfC2"></label>
+          <label>Color de letra <input type="color" id="cfTexto"></label>
+          <label>Ancho del cuadro (px) <input type="number" id="cfAncho" min="600" max="1880" step="10"></label>
+          <label>Corrimiento horizontal (px) <input type="number" id="cfOffset" min="-600" max="600" step="10"></label>
+          <label>Tamaño máx. de letra <input type="number" id="cfFont" min="20" max="70"></label>
+          <label>Texto <select id="cfMay"><option value="1">TODO EN MAYÚSCULAS</option><option value="0">Como lo escribo</option></select></label>
+          <label>Canchas vacías <select id="cfVacias"><option value="0">No mostrar</option><option value="1">Mostrar el número</option></select></label>
+          <label>Separador palistas–club <input id="cfSep"></label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="btnQuitarImg">Quitar imagen</button>
+          <button id="btnQuitarLogo">Quitar logo</button>
+          <button class="bad" id="btnResetCfg">Diseño original</button>
+        </div>
+        <h3>Nombres de sexo en el título</h3>
+        <div class="grid2">
+          <label>M <input id="cfSM"></label>
+          <label>F <input id="cfSF"></label>
+          <label>X <input id="cfSX"></label>
+        </div>
+        <h3>Clubes para autocompletar (uno por línea)</h3>
+        <textarea id="cfClubes"></textarea>
+      </div>
+      <div class="prevw"><div class="card"><h2>Vista previa</h2><div class="preview" id="preview2"></div></div></div>
+    </div>
+  </section>
+
+  <!-- AYUDA -->
+  <section class="view" id="v-ayuda">
+    <div class="card" style="max-width:820px">
+      <h2>Cómo usarlo</h2>
+      <ol>
+        <li><b>Cargar:</b> tocá <b>+ Serie</b>, elegí la prueba y escribí la serie (Serie 1, Final, etc.). Escribí palistas y club en cada cancha. <b>Enter</b> salta al siguiente casillero. El club se autocompleta y, si el mismo palista ya corrió, el club se completa solo.</li>
+        <li><b>Rápido:</b> si te pasan la lista por WhatsApp o Excel, usá <b>📋 Pegar lista</b>. Si tenés todas las inscripciones en una planilla, usá <b>Importar / Exportar</b>.</li>
+        <li><b>Transmitir:</b> tocá <b>📺 Abrir pantalla</b>. Se abre una ventana con el cartel. En OBS/Streamlabs agregá una fuente <b>"Captura de ventana"</b> y elegí esa ventana. Con fondo <b>Verde chroma</b> le podés poner el filtro "Clave de croma" para que el cartel quede sobre la cámara.</li>
+        <li><b>Durante la regata:</b> con <b>▶</b> / <b>◀</b> (o las flechas del teclado) pasás a la carrera siguiente. <b>Ocultar</b> saca el cartel de la pantalla. Podés seguir cargando otras carreras mientras una está al aire.</li>
+        <li><b>Guardado:</b> todo queda guardado en esta computadora y navegador. Igual hacé una <b>copia de seguridad</b> cada tanto.</li>
+      </ol>
+      <p class="help">Funciona sin internet. Usá siempre el mismo navegador (Chrome o Edge recomendado) para que encuentre los datos guardados.</p>
+    </div>
+  </section>
+</main>
+
+<div id="pantalla"></div>
+<div class="toast" id="toast"></div>
+<datalist id="dlSeries"></datalist>
+<datalist id="dlClubes"></datalist>
+<datalist id="dlPalistas"></datalist>
+
+<script>
+"use strict";
+/* ================= DATOS BASE (del PDF) ================= */
+const PRUEBAS_PDF = `
+Preinfantiles|M|K1|1000
+Preinfantiles|M|430|1000
+Preinfantiles|M|K2|1000
+Preinfantiles|F|K1|1000
+Preinfantiles|F|430|1000
+Preinfantiles|F|K2|1000
+Infantiles|M|K1|1000
+Infantiles|M|430|1000
+Infantiles|M|K2|1000
+Infantiles|F|K1|1000
+Infantiles|F|430|1000
+Infantiles|F|K2|1000
+Menores "A" 1°|M|K1|2000
+Menores "B" 2°|M|K1|2000
+Menores "A" 1°|M|430|2000
+Menores "B" 2°|M|430|2000
+Menores|M|K2|2000
+Menores|M|C1|2000
+Menores|M|C2|2000
+Menores "A" 1°|F|K1|2000
+Menores "B" 2°|F|K1|2000
+Menores "A" 1°|F|430|2000
+Menores "B" 2°|F|430|2000
+Menores|F|K2|2000
+Menores|F|C1|2000
+Menores|F|C2|2000
+Menores|X|K2|2000
+Cadetes|M|K1|500
+Cadetes|M|K2|500
+Cadetes|M|K1|2000
+Cadetes|M|K2|2000
+Cadetes|F|K1|500
+Cadetes|F|K2|500
+Cadetes|F|K1|2000
+Cadetes|F|K2|2000
+Cadetes|X|K2|500
+Junior|M|K1|500
+Junior|M|K1|200
+Junior|M|K2|500
+Junior|M|K2|200
+Junior|F|K1|500
+Junior|F|K1|200
+Junior|F|K2|500
+Junior|F|K2|200
+Junior|X|K2|500
+Senior|M|K1|500
+Senior|M|K1|200
+Senior|M|K2|500
+Senior|M|K2|200
+Senior|F|K1|500
+Senior|F|K1|200
+Senior|F|K2|500
+Senior|F|K2|200
+Senior|X|K2|500
+Master A|M|K1|500
+Master A|M|K1|200
+Master B|M|K1|500
+Master B|M|K1|200
+Master C|M|K1|500
+Master C|M|K1|200
+Master D|M|K1|500
+Master D|M|K1|200
+Master E|M|K1|500
+Master E|M|K1|200
+Master F|M|K1|500
+Master F|M|K1|200
+Master G|M|K1|500
+Master G|M|K1|200
+Master A/B|M|K2|500
+Master A/B|M|K2|200
+Master C/D|M|K2|500
+Master C/D|M|K2|200
+Master E/F/G|M|K2|500
+Master E/F/G|M|K2|200
+Master A|F|K1|500
+Master A|F|K1|200
+Master B|F|K1|500
+Master B|F|K1|200
+Master C|F|K1|500
+Master C|F|K1|200
+Master D|F|K1|500
+Master D|F|K1|200
+Master E|F|K1|500
+Master E|F|K1|200
+Master F|F|K1|500
+Master F|F|K1|200
+Master G|F|K1|500
+Master G|F|K1|200
+Master A/B|F|K2|500
+Master A/B|F|K2|200
+Master C/D|F|K2|500
+Master C/D|F|K2|200
+Master E/F/G|F|K2|500
+Master E/F/G|F|K2|200
+Master A/B|X|K2|500
+Master C/D|X|K2|500
+Master E/F/G|X|K2|500
+Libre|M|C1|500
+Libre|M|C1|200
+Libre|M|C2|200
+Libre|F|C1|500
+Libre|F|C1|200
+Libre|F|C2|200
+Libre|X|C2|500
+Jun-Sen|M|K4|500
+Libre|F|K4|500
+Jun-Sen|M|K4|200
+Jun-Sen-Mas|F|K4|200
+Cadetes|M|K4|500
+Master|M|K4|500
+Master|M|K4|200
+Promocional 430 Cadetes|M|430|2000
+Promocional 430 Junior|M|430|2000
+Promocional 430 Senior|M|430|2000
+Promocional 430 Master A-G|M|430|2000
+Promocional 430 Cadetes|F|430|2000
+Promocional 430 Junior|F|430|2000
+Promocional 430 Senior|F|430|2000
+Promocional 430 Master A-G|F|430|2000
+Paracanotaje|M|430|200
+Paracanotaje|F|430|200
+Paracanotaje|X|Canoa int|200`;
+
+const CLUBES_BASE = [
+  "CLUB REGATAS LA PLATA","CLUB DE REGATAS BARADERO","CLUB SAN FERNANDO","AGRUPACION DEPORTIVA EL SALADO",
+  "CLUB ATLETICO ESTUDIANTES","KAYAK CLUB LA BOTERA","ESCUELA MUN. DE CANOTAJE AVELLANEDA","SOCIEDAD ESPAÑOLA",
+  "CLUB NAUTICO EL RIBEREÑO","CLUB NAUTICO EL TIMON"
+];
+
+const CFG_BASE = {
+  canchas: 9, fondo: "imagen", colorFondo: "#5d6b78", img: "", logo: "",
+  c1: "#d7f0fc", c2: "#7cc8ef", texto: "#0b1d33", ancho: 1240, offset: 0, font: 40,
+  may: true, vacias: false, sep: " - ", sM: "CABALLEROS", sF: "DAMAS", sX: "MIXTO",
+  clubes: CLUBES_BASE.join("\n")
+};
+
+const SERIES_SUG = ["Serie 1","Serie 2","Serie 3","Serie 4","Serie 5","Serie 6","Semifinal 1","Semifinal 2","Semifinal 3","Final","Final A","Final B","Final C","Contrarreloj"];
+
+/* ================= ESTADO ================= */
+const KEY = "carga_canchas_v1";
+const uid = () => Math.random().toString(36).slice(2, 10);
+function pruebasPDF() {
+  return PRUEBAS_PDF.trim().split("\n").map((l, i) => {
+    const [cat, sexo, bote, dist] = l.split("|");
+    return { id: uid(), num: i + 1, cat, sexo, bote, dist, titulo: "" };
+  });
+}
+function estadoNuevo() {
+  return { pruebas: pruebasPDF(), carreras: [], cfg: { ...CFG_BASE }, sel: null, aire: null, oculto: false };
+}
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) } catch (e) { S = null }
+if (!S || !S.pruebas) S = estadoNuevo();
+S.cfg = { ...CFG_BASE, ...S.cfg };
+
+const bc = ("BroadcastChannel" in window) ? new BroadcastChannel(KEY) : null;
+let saveT;
+function guardar(inmediato) {
+  clearTimeout(saveT);
+  const f = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) { toast("⚠ No se pudo guardar (¿imagen muy pesada?)") }
+    if (bc) bc.postMessage("u");
+  };
+  inmediato ? f() : (saveT = setTimeout(f, 150));
+}
+
+/* ================= UTILIDADES ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 1800) }
+const prueba = id => S.pruebas.find(p => p.id === id);
+const carrera = id => S.carreras.find(c => c.id === id);
+const U = s => S.cfg.may ? String(s || "").toLocaleUpperCase("es") : String(s || "");
+function sexoTxt(x) { return { M: S.cfg.sM, F: S.cfg.sF, X: S.cfg.sX }[x] || x || "" }
+function tituloPrueba(p) {
+  if (!p) return "";
+  if (p.titulo) return `${p.num}- ${p.titulo}`;
+  return `${p.num}- ${[p.cat, sexoTxt(p.sexo), p.bote, p.dist].filter(Boolean).join(" ")}`;
+}
+function ordenadas() {
+  return [...S.carreras].sort((a, b) => {
+    const pa = prueba(a.pruebaId), pb = prueba(b.pruebaId);
+    const d = (pa ? +pa.num : 9999) - (pb ? +pb.num : 9999);
+    if (d) return d;
+    const r = s => /final/i.test(s || "") ? 2 : /semi/i.test(s || "") ? 1 : 0;
+    return r(a.serie) - r(b.serie) || (a.serie || "").localeCompare(b.serie || "", "es", { numeric: true });
+  });
+}
+function lanesVacias(n) { return Array.from({ length: n }, () => ({ p: "", c: "" })) }
+function ajustarLanes(c) { while (c.lanes.length < S.cfg.canchas) c.lanes.push({ p: "", c: "" }) }
+function descargar(nombre, contenido, tipo) {
+  const b = contenido instanceof Blob ? contenido : new Blob([contenido], { type: tipo || "text/plain" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nombre;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 500);
+}
+
+/* ================= DIBUJO DEL CARTEL (SVG 1920x1080) ================= */
+const W = 1920, H = 1080, FONT = "Arial, Helvetica, sans-serif";
+const mctx = document.createElement("canvas").getContext("2d");
+function ancho(txt, fs) { mctx.font = `bold ${fs}px ${FONT}`; return mctx.measureText(txt).width }
+function cortar(txt, fs, max) {
+  if (ancho(txt, fs) <= max) return [txt];
+  const pal = txt.split(" "), out = []; let cur = "";
+  for (const w of pal) {
+    const t = cur ? cur + " " + w : w;
+    if (ancho(t, fs) <= max || !cur) cur = t; else { out.push(cur); cur = w }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+function lineasCarrera(c, fs, max) {
+  const out = [];
+  c.lanes.slice(0, S.cfg.canchas).forEach((l, i) => {
+    const p = U(l.p).trim(), cl = U(l.c).trim();
+    if (!p && !cl) { if (S.cfg.vacias) out.push(String(i + 1)); return }
+    const sep = S.cfg.sep || " - ";
+    const full = `${i + 1} ${p}${p && cl ? sep : ""}${cl}`;
+    if (ancho(full, fs) <= max) { out.push(full); return }
+    // como en la tele: palistas en una línea y el club abajo
+    const a = `${i + 1} ${p}${p && cl ? sep.trimEnd() : ""}`;
+    out.push(...cortar(a, fs, max));
+    if (cl) out.push(...cortar(cl, fs, max));
+  });
+  return out;
+}
+function svgCartel(c, opt = {}) {
+  const cf = S.cfg;
+  let bg = "";
+  if (cf.fondo === "chroma" || cf.fondo === "color") bg = `<rect width="${W}" height="${H}" fill="${esc(cf.colorFondo)}"/>`;
+  else if (cf.fondo === "imagen") bg = cf.img
+    ? `<image href="${cf.img}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>`
+    : `<rect width="${W}" height="${H}" fill="url(#cielo)"/>`;
+  const defs = `<defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8e9aa6"/><stop offset=".55" stop-color="#6f7d6a"/><stop offset=".56" stop-color="#7d8a93"/><stop offset="1" stop-color="#55606a"/></linearGradient>
+    <linearGradient id="gbox" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${esc(cf.c1)}"/><stop offset="1" stop-color="${esc(cf.c2)}"/></linearGradient>
+    <linearGradient id="gtit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${esc(cf.c2)}"/><stop offset=".5" stop-color="${esc(cf.c1)}"/><stop offset="1" stop-color="${esc(cf.c2)}"/></linearGradient>
+  </defs>`;
+  if (!c || opt.oculto) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">${defs}${bg}</svg>`;
+
+  const bw = +cf.ancho || 1240, bx = (W - bw) / 2 + (+cf.offset || 0);
+  const tY = 52, tH = 135, lY = 205, lH = H - lY - 45;
+  const p = prueba(c.pruebaId);
+  const t1 = U(tituloPrueba(p)), t2 = U(c.serie);
+  const tmax = bw - 150;
+  let tfs = 46; while (tfs > 24 && (ancho(t1, tfs) > tmax || ancho(t2, tfs) > tmax)) tfs--;
+  const tx = bx + (cf.logo ? 115 : 50);
+  const tLines = t2 ? [t1, t2] : [t1];
+  const tStart = tY + tH / 2 - (tLines.length - 1) * tfs * 0.6 + tfs * 0.35;
+  const tituloSVG = tLines.map((t, i) => `<text x="${tx}" y="${tStart + i * tfs * 1.2}" font-size="${tfs}">${esc(t)}</text>`).join("");
+
+  // lista de canchas
+  const max = bw - 100, padT = 50, padB = 40, avail = lH - padT - padB;
+  // 1° intento: letra lo más grande posible SIN partir renglones (mín. 28px)
+  // 2° intento: si no entra, se parte el club abajo (como en la tele)
+  const top = +cf.font || 40, filled = c.lanes.slice(0, cf.canchas).filter(l => l.p || l.c || cf.vacias).length;
+  let fs, lines;
+  for (fs = top; fs >= 28; fs--) { lines = lineasCarrera(c, fs, max); if (lines.length === filled && lines.length * fs * 1.45 <= avail) break }
+  if (fs < 28) for (fs = top; fs >= 18; fs--) { lines = lineasCarrera(c, fs, max); if (lines.length * fs * 1.45 <= avail) break }
+  const n = Math.max(lines.length, 1);
+  const lh = Math.min(fs * 2.1, avail / n);
+  const y0 = lY + padT + fs * 0.8;
+  const listaSVG = lines.map((t, i) => `<text x="${bx + 50}" y="${y0 + i * lh}" font-size="${fs}">${esc(t)}</text>`).join("");
+
+  const ondas = `<g clip-path="url(#cb)" opacity=".55">
+     <path d="M${bx} ${lY + lH * .42} C ${bx + bw * .3} ${lY + lH * .30}, ${bx + bw * .6} ${lY + lH * .55}, ${bx + bw} ${lY + lH * .40} L ${bx + bw} ${lY + lH * .50} C ${bx + bw * .6} ${lY + lH * .66}, ${bx + bw * .3} ${lY + lH * .40}, ${bx} ${lY + lH * .52} Z" fill="#fff" opacity=".7"/>
+     <path d="M${bx} ${lY + lH * .70} C ${bx + bw * .35} ${lY + lH * .60}, ${bx + bw * .65} ${lY + lH * .82}, ${bx + bw} ${lY + lH * .66} L ${bx + bw} ${lY + lH * .72} C ${bx + bw * .65} ${lY + lH * .88}, ${bx + bw * .35} ${lY + lH * .66}, ${bx} ${lY + lH * .78} Z" fill="#fff" opacity=".45"/>
+     <path d="M${bx} ${tY + tH * .55} C ${bx + bw * .3} ${tY + tH * .95}, ${bx + bw * .6} ${tY + tH * .45}, ${bx + bw} ${tY + tH * .85} L ${bx + bw} ${tY + tH} L ${bx} ${tY + tH} Z" fill="#fff" opacity=".35"/>
+   </g>`;
+  const lx = bx - 22, ly = lY - 5, lr = 78;
+  const logo = cf.logo ? `<circle cx="${lx}" cy="${ly}" r="${lr + 8}" fill="#fff" stroke="${esc(cf.c2)}" stroke-width="6"/>
+     <clipPath id="clogo"><circle cx="${lx}" cy="${ly}" r="${lr}"/></clipPath>
+     <image href="${cf.logo}" x="${lx - lr}" y="${ly - lr}" width="${lr * 2}" height="${lr * 2}" clip-path="url(#clogo)" preserveAspectRatio="xMidYMid meet"/>` : "";
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="${FONT}" font-weight="bold">${defs}
+  <clipPath id="cb"><rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="34"/><rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="48"/></clipPath>
+  ${bg}
+  <rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="34" fill="url(#gtit)" stroke="${esc(cf.c2)}" stroke-width="4"/>
+  <rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="48" fill="url(#gbox)" stroke="${esc(cf.c2)}" stroke-width="4"/>
+  ${ondas}
+  <g fill="${esc(cf.texto)}">${tituloSVG}${listaSVG}</g>
+  ${logo}
+</svg>`;
+}
+
+function pngDe(c) {
+  return new Promise((ok, err) => {
+    const img = new Image();
+    const url = URL.createObjectURL(new Blob([svgCartel(c)], { type: "image/svg+xml" }));
+    img.onload = () => {
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      cv.getContext("2d").drawImage(img, 0, 0, W, H); URL.revokeObjectURL(url);
+      cv.toBlob(ok, "image/png");
+    };
+    img.onerror = err; img.src = url;
+  });
+}
+function nombreArchivo(c) {
+  const p = prueba(c.pruebaId);
+  return `${p ? String(p.num).padStart(3, "0") : "x"}-${(c.serie || "serie").replace(/[^\w]+/g, "_")}.png`;
+}
+
+/* ================= MODO PANTALLA ================= */
+const esPantalla = location.hash === "#pantalla";
+function pintarPantalla() {
+  const c = carrera(S.aire);
+  $("#pantalla").innerHTML = svgCartel(c, { oculto: S.oculto });
+  document.body.classList.toggle("transp", S.cfg.fondo === "transparente");
+}
+function recargarEstado() {
+  try { const n = JSON.parse(localStorage.getItem(KEY)); if (n) { S = n; S.cfg = { ...CFG_BASE, ...S.cfg } } } catch (e) { }
+}
+if (esPantalla) {
+  document.body.classList.add("pantalla");
+  document.title = "PANTALLA - Carga de Canchas";
+  pintarPantalla();
+  const upd = () => { recargarEstado(); pintarPantalla() };
+  window.addEventListener("storage", e => { if (e.key === KEY) upd() });
+  if (bc) bc.onmessage = upd;
+  document.addEventListener("keydown", e => {
+    if (e.key === "f" || e.key === "F") document.documentElement.requestFullscreen?.();
+  });
+}
+
+/* ================= EDITOR ================= */
+if (!esPantalla) iniciarEditor();
+
+function iniciarEditor() {
+  // pestañas
+  $("#tabs").onclick = e => {
+    const v = e.target.dataset.v; if (!v) return;
+    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b === e.target));
+    document.querySelectorAll("section.view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+    if (v === "pruebas") pintarPruebas();
+    if (v === "config") pintarConfig();
+  };
+  $("#dlSeries").innerHTML = SERIES_SUG.map(s => `<option value="${s}">`).join("");
+
+  // filas de canchas
+  pintarFilas();
+  $("#selPrueba").onchange = () => { const c = carrera(S.sel); if (!c) return; c.pruebaId = $("#selPrueba").value; cambio() };
+  $("#inSerie").oninput = () => { const c = carrera(S.sel); if (!c) return; c.serie = $("#inSerie").value; cambio() };
+  $("#inSerie").addEventListener("keydown", e => { if (e.key === "Enter" && !e.ctrlKey) { e.preventDefault(); $("#lanes input")?.focus() } });
+
+  // botones
+  $("#btnNuevaSerie").onclick = nuevaSerie;
+  $("#btnNuevaPrueba").onclick = nuevaPruebaSig;
+  $("#btnLote").onclick = crearLote;
+  $("#btnAlAire").onclick = () => { if (S.sel) alAire(S.sel) };
+  $("#btnPrev").onclick = () => moverAire(-1);
+  $("#btnNext").onclick = () => moverAire(1);
+  $("#btnOcultar").onclick = toggleOculto;
+  $("#btnPantalla").onclick = abrirPantalla;
+  $("#btnDuplicar").onclick = duplicar;
+  $("#btnLimpiar").onclick = () => { const c = carrera(S.sel); if (c && confirm("¿Vaciar todas las canchas de esta carrera?")) { c.lanes = lanesVacias(S.cfg.canchas); pintarTodo() } };
+  $("#btnBorrar").onclick = borrarCarrera;
+  $("#btnPNG").onclick = async () => { const c = carrera(S.sel); if (c) descargar(nombreArchivo(c), await pngDe(c)) };
+  $("#btnPegar").onclick = () => { $("#pegarBox").style.display = "block"; $("#pegarTxt").focus() };
+  $("#btnPegarNo").onclick = () => { $("#pegarBox").style.display = "none" };
+  $("#btnPegarOk").onclick = pegarLista;
+  $("#filtro").oninput = pintarLista;
+
+  // importar / exportar
+  $("#btnPlantilla").onclick = plantilla;
+  $("#btnExportCSV").onclick = exportarCSV;
+  $("#fileCSV").onchange = async e => { const f = e.target.files[0]; if (f) importarTabla(await leerTexto(f)); e.target.value = "" };
+  $("#btnCsvPaste").onclick = () => importarTabla($("#csvPaste").value);
+  $("#btnBackup").onclick = () => descargar(`canchas-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S), "application/json");
+  $("#fileJSON").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const n = JSON.parse(await f.text()); if (!n.pruebas) throw 0; if (!confirm("Esto reemplaza todo lo cargado. ¿Seguir?")) return; S = n; S.cfg = { ...CFG_BASE, ...S.cfg }; pintarTodo(); toast("Copia cargada") }
+    catch (er) { alert("Ese archivo no es una copia válida") }
+    e.target.value = "";
+  };
+  $("#btnPNGall").onclick = async () => {
+    const l = ordenadas(); if (!l.length) return toast("No hay carreras");
+    for (const c of l) { descargar(nombreArchivo(c), await pngDe(c)); await new Promise(r => setTimeout(r, 350)) }
+  };
+  $("#btnBorrarTodo").onclick = () => { if (confirm("¿Borrar TODAS las carreras cargadas? (las pruebas y el diseño quedan)")) { S.carreras = []; S.sel = S.aire = null; pintarTodo() } };
+
+  // pruebas
+  $("#btnAddPrueba").onclick = () => {
+    const max = Math.max(0, ...S.pruebas.map(p => +p.num || 0));
+    S.pruebas.push({ id: uid(), num: max + 1, cat: "", sexo: "M", bote: "K1", dist: "500", titulo: "" }); pintarPruebas(); cambio(true);
+  };
+  $("#btnRenumerar").onclick = () => { if (confirm("¿Renumerar todas las pruebas 1, 2, 3… en el orden de la tabla?")) { S.pruebas.forEach((p, i) => p.num = i + 1); pintarPruebas(); cambio(true) } };
+  $("#btnResetPruebas").onclick = () => {
+    if (!confirm("Vuelve a la lista original del PDF. Las carreras de pruebas que ya no existan quedan sin prueba. ¿Seguir?")) return;
+    const viejas = S.pruebas; S.pruebas = pruebasPDF();
+    S.carreras.forEach(c => { const v = viejas.find(p => p.id === c.pruebaId); const n = v && S.pruebas.find(p => p.num == v.num); c.pruebaId = n ? n.id : c.pruebaId });
+    pintarPruebas(); cambio(true);
+  };
+
+  // config
+  const cfMap = { cfCanchas: "canchas", cfFondo: "fondo", cfColorFondo: "colorFondo", cfC1: "c1", cfC2: "c2", cfTexto: "texto", cfAncho: "ancho", cfOffset: "offset", cfFont: "font", cfSep: "sep", cfSM: "sM", cfSF: "sF", cfSX: "sX", cfClubes: "clubes" };
+  for (const [id, k] of Object.entries(cfMap)) $("#" + id).oninput = e => {
+    let v = e.target.value; if (["canchas", "ancho", "offset", "font"].includes(k)) v = +v || 0;
+    if (k === "canchas") v = Math.min(12, Math.max(1, v));
+    S.cfg[k] = v;
+    if (k === "fondo" && v === "chroma" && S.cfg.colorFondo === CFG_BASE.colorFondo) { S.cfg.colorFondo = "#00b140"; $("#cfColorFondo").value = "#00b140" }
+    if (k === "canchas") { S.carreras.forEach(ajustarLanes); pintarFilas() }
+    cambio(true);
+  };
+  $("#cfMay").onchange = e => { S.cfg.may = e.target.value === "1"; cambio(true) };
+  $("#cfVacias").onchange = e => { S.cfg.vacias = e.target.value === "1"; cambio(true) };
+  $("#cfImg").onchange = async e => { const f = e.target.files[0]; if (f) { S.cfg.img = await reducirImagen(f, 1920, "image/jpeg"); S.cfg.fondo = "imagen"; pintarConfig(); cambio(true) } e.target.value = "" };
+  $("#cfLogo").onchange = async e => { const f = e.target.files[0]; if (f) { S.cfg.logo = await reducirImagen(f, 400, "image/png"); pintarConfig(); cambio(true) } e.target.value = "" };
+  $("#btnQuitarImg").onclick = () => { S.cfg.img = ""; cambio(true) };
+  $("#btnQuitarLogo").onclick = () => { S.cfg.logo = ""; cambio(true) };
+  $("#btnResetCfg").onclick = () => { if (confirm("¿Volver al diseño original? (se quitan imagen y logo)")) { S.cfg = { ...CFG_BASE, clubes: S.cfg.clubes }; pintarConfig(); pintarFilas(); cambio(true) } };
+
+  // atajos de teclado
+  document.addEventListener("keydown", e => {
+    const enCampo = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+    if (e.key === "F2") { e.preventDefault(); if (S.sel) alAire(S.sel) }
+    else if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); nuevaSerie() }
+    else if (!enCampo && (e.key === "ArrowRight" || e.key === "PageDown")) { e.preventDefault(); moverAire(1) }
+    else if (!enCampo && (e.key === "ArrowLeft" || e.key === "PageUp")) { e.preventDefault(); moverAire(-1) }
+    else if (!enCampo && (e.key === "o" || e.key === "O")) toggleOculto();
+  });
+  window.addEventListener("storage", e => { if (e.key === KEY) { recargarEstado(); pintarTodo(true) } });
+
+  if (!carrera(S.sel)) S.sel = ordenadas()[0]?.id || null;
+  pintarTodo();
+}
+
+function cambio(todo) {
+  guardar();
+  if (todo) pintarTodo(); else { pintarLista(); pintarPreview(); pintarAire() }
+}
+
+function pintarTodo(sinGuardar) {
+  pintarSelPrueba(); pintarEditor(); pintarLista(); pintarPreview(); pintarAire(); pintarDatalists();
+  if ($("#v-pruebas").classList.contains("on")) pintarPruebas();
+  if (!sinGuardar) guardar();
+}
+
+function pintarSelPrueba() {
+  $("#selPrueba").innerHTML = [...S.pruebas].sort((a, b) => a.num - b.num)
+    .map(p => `<option value="${p.id}">${esc(tituloPrueba(p))}</option>`).join("");
+}
+
+function pintarFilas() {
+  const n = S.cfg.canchas;
+  $("#lanes tbody").innerHTML = Array.from({ length: n }, (_, i) =>
+    `<tr><td class="c">${i + 1}</td>
+     <td><input data-i="${i}" data-k="p" list="dlPalistas" autocomplete="off" placeholder="APELLIDO NOMBRE / APELLIDO NOMBRE"></td>
+     <td><input data-i="${i}" data-k="c" list="dlClubes" autocomplete="off" placeholder="Club"></td></tr>`).join("");
+  document.querySelectorAll("#lanes input").forEach(inp => {
+    inp.oninput = () => {
+      const c = carrera(S.sel); if (!c) return; ajustarLanes(c);
+      c.lanes[inp.dataset.i][inp.dataset.k] = inp.value; cambio();
+    };
+    inp.onchange = () => { // autocompletar club si el palista ya corrió
+      if (inp.dataset.k !== "p") return;
+      const c = carrera(S.sel); const l = c?.lanes[inp.dataset.i]; if (!l || l.c || !l.p) return;
+      const club = clubDe(l.p); if (club) { l.c = club; inp.closest("tr").querySelector('[data-k="c"]').value = club; cambio() }
+    };
+    inp.onkeydown = e => {
+      if (e.key !== "Enter" || e.ctrlKey) return; e.preventDefault();
+      const all = [...document.querySelectorAll("#lanes input")]; const j = all.indexOf(inp);
+      inp.onchange?.();
+      (all[j + 1] || $("#btnAlAire")).focus();
+    };
+  });
+  document.documentElement.style.setProperty("--tt", S.cfg.may ? "uppercase" : "none");
+  pintarEditor();
+}
+
+function clubDe(pal) {
+  const k = pal.trim().toLocaleUpperCase("es"); const nombres = k.split("/").map(s => s.trim()).filter(Boolean);
+  for (const c of S.carreras) for (const l of c.lanes) {
+    if (!l.c || !l.p) continue; const lp = l.p.trim().toLocaleUpperCase("es");
+    if (lp === k) return l.c;
+  }
+  for (const c of S.carreras) for (const l of c.lanes) {
+    if (!l.c || !l.p) continue; const lp = l.p.toLocaleUpperCase("es").split("/").map(s => s.trim());
+    if (nombres.some(n => lp.includes(n))) return l.c;
+  }
+  return "";
+}
+
+function pintarEditor() {
+  const c = carrera(S.sel);
+  $("#editorCard").style.opacity = c ? 1 : .5;
+  document.querySelectorAll("#editorCard input, #editorCard select").forEach(i => i.disabled = !c);
+  if (!c) { document.querySelectorAll("#lanes input").forEach(i => i.value = ""); $("#inSerie").value = ""; return }
+  ajustarLanes(c);
+  $("#selPrueba").value = c.pruebaId; $("#inSerie").value = c.serie || "";
+  document.querySelectorAll("#lanes input").forEach(i => {
+    const v = c.lanes[i.dataset.i][i.dataset.k]; if (i !== document.activeElement || i.value !== v) i.value = v;
+  });
+}
+
+function pintarLista() {
+  const f = $("#filtro").value.trim().toLocaleLowerCase("es");
+  const l = ordenadas().filter(c => {
+    if (!f) return true;
+    const p = prueba(c.pruebaId);
+    return (tituloPrueba(p) + " " + c.serie + " " + c.lanes.map(x => x.p + " " + x.c).join(" ")).toLocaleLowerCase("es").includes(f);
+  });
+  $("#lista").innerHTML = l.length ? l.map(c => {
+    const p = prueba(c.pruebaId); const n = c.lanes.filter(x => x.p || x.c).length;
+    return `<div class="item ${c.id === S.sel ? "sel" : ""} ${c.id === S.aire ? "live" : ""}" data-id="${c.id}">
+      <div class="t"><b>${esc(tituloPrueba(p) || "(sin prueba)")}</b><small>${esc(c.serie || "—")}</small></div>
+      <span class="n">${n} 🛶</span>
+      <button class="sm" data-aire="${c.id}" title="Mandar al aire">▶</button></div>`;
+  }).join("") : `<p class="help" style="padding:10px">${S.carreras.length ? "Nada coincide con la búsqueda." : "Todavía no hay carreras. Tocá <b>+ Serie</b> para empezar."}</p>`;
+  $("#lista").querySelectorAll(".item").forEach(d => d.onclick = e => {
+    if (e.target.dataset.aire) { alAire(e.target.dataset.aire); return }
+    S.sel = d.dataset.id; pintarEditor(); pintarLista(); pintarPreview(); guardar();
+  });
+}
+
+function pintarPreview() {
+  const c = carrera(S.sel);
+  $("#preview").innerHTML = svgCartel(c);
+  if ($("#v-config").classList.contains("on")) $("#preview2").innerHTML = svgCartel(c || ordenadas()[0] || ejemplo());
+}
+function ejemplo() {
+  return { pruebaId: S.pruebas[0]?.id, serie: "Serie 1", lanes: [{ p: "APELLIDO NOMBRE/APELLIDO NOMBRE", c: "CLUB DE EJEMPLO" }, { p: "APELLIDO NOMBRE", c: "OTRO CLUB" }] };
+}
+
+function pintarAire() {
+  const c = carrera(S.aire), p = c && prueba(c.pruebaId);
+  $("#liveBadge").classList.toggle("off", !c || S.oculto);
+  $("#liveBadge").textContent = S.oculto ? "OCULTO" : "AL AIRE";
+  $("#liveTxt").textContent = c ? `${tituloPrueba(p)} · ${c.serie || ""}` : "nada";
+  $("#btnOcultar").textContent = S.oculto ? "Mostrar" : "Ocultar";
+}
+
+function pintarDatalists() {
+  const clubes = new Set(S.cfg.clubes.split("\n").map(s => s.trim()).filter(Boolean));
+  const pals = new Set();
+  S.carreras.forEach(c => c.lanes.forEach(l => { if (l.c) clubes.add(l.c.trim()); if (l.p) pals.add(l.p.trim()) }));
+  $("#dlClubes").innerHTML = [...clubes].sort().map(s => `<option value="${esc(s)}">`).join("");
+  $("#dlPalistas").innerHTML = [...pals].sort().map(s => `<option value="${esc(s)}">`).join("");
+}
+
+/* ---- acciones ---- */
+function crear(pruebaId, serie, seleccionar = true) {
+  const c = { id: uid(), pruebaId, serie, lanes: lanesVacias(S.cfg.canchas) };
+  S.carreras.push(c); if (seleccionar) S.sel = c.id; return c;
+}
+function sigSerie(serie) {
+  const m = /^(.*?)(\d+)\s*$/.exec(serie || ""); return m ? m[1] + (+m[2] + 1) : "Serie 1";
+}
+function nuevaSerie() {
+  const c = carrera(S.sel);
+  if (!c) { const p = [...S.pruebas].sort((a, b) => a.num - b.num)[0]; crear(p.id, "Serie 1") }
+  else {
+    let s = sigSerie(c.serie);
+    while (S.carreras.some(x => x.pruebaId === c.pruebaId && x.serie === s)) s = sigSerie(s);
+    crear(c.pruebaId, s);
+  }
+  pintarTodo(); focoPrimero();
+}
+function nuevaPruebaSig() {
+  const ps = [...S.pruebas].sort((a, b) => a.num - b.num);
+  const c = carrera(S.sel); const i = c ? ps.findIndex(p => p.id === c.pruebaId) : -1;
+  const p = ps[i + 1] || ps[0]; crear(p.id, "Serie 1"); pintarTodo(); focoPrimero();
+}
+function crearLote() {
+  const num = prompt("Número de prueba:"); if (!num) return;
+  const p = S.pruebas.find(x => String(x.num) === num.trim()); if (!p) return alert("No existe la prueba " + num);
+  const n = +prompt(`¿Cuántas series para\n${tituloPrueba(p)}?\n(si es una sola, poné 1 y se llama "Final")`, "2"); if (!n) return;
+  if (n === 1) crear(p.id, "Final"); else for (let i = 1; i <= n; i++) crear(p.id, "Serie " + i, i === 1);
+  pintarTodo(); focoPrimero();
+}
+function focoPrimero() { setTimeout(() => $("#lanes input")?.focus(), 30) }
+function duplicar() {
+  const c = carrera(S.sel); if (!c) return;
+  const d = crear(c.pruebaId, sigSerie(c.serie)); d.lanes = c.lanes.map(l => ({ ...l })); pintarTodo();
+}
+function borrarCarrera() {
+  const c = carrera(S.sel); if (!c || !confirm("¿Borrar esta carrera?")) return;
+  const l = ordenadas(); const i = l.findIndex(x => x.id === c.id);
+  S.carreras = S.carreras.filter(x => x.id !== c.id);
+  if (S.aire === c.id) S.aire = null;
+  S.sel = (l[i + 1] || l[i - 1])?.id || null; pintarTodo();
+}
+function alAire(id) { S.aire = id; S.oculto = false; guardar(true); pintarLista(); pintarAire(); toast("Al aire ✔") }
+function moverAire(d) {
+  const l = ordenadas(); if (!l.length) return;
+  let i = l.findIndex(c => c.id === S.aire);
+  i = i < 0 ? 0 : Math.min(l.length - 1, Math.max(0, i + d));
+  S.aire = l[i].id; S.sel = l[i].id; S.oculto = false; guardar(true); pintarTodo();
+}
+function toggleOculto() { S.oculto = !S.oculto; guardar(true); pintarAire() }
+function abrirPantalla() {
+  const w = window.open(location.href.split("#")[0] + "#pantalla", "pantalla_canchas", "width=1280,height=720");
+  if (!w) alert("El navegador bloqueó la ventana. Permití ventanas emergentes para esta página.");
+}
+
+/* ---- pegar lista ---- */
+function parseLinea(linea) {
+  let t = linea.replace(/ /g, " ").trim(); if (!t) return null;
+  if (t.includes("\t")) {
+    const c = t.split("\t").map(s => s.trim());
+    if (/^\d{1,2}$/.test(c[0])) return { n: +c[0], p: c[1] || "", c: c.slice(2).filter(Boolean).join(" - ") };
+    return { n: null, p: c[0] || "", c: c.slice(1).filter(Boolean).join(" - ") };
+  }
+  let n = null; const m = /^(\d{1,2})\s*[-.)°:]?\s+(.*)$/.exec(t);
+  if (m) { n = +m[1]; t = m[2] }
+  const k = t.search(/\s[-–—]\s/);
+  if (k >= 0) return { n, p: t.slice(0, k).trim(), c: t.slice(k + 3).trim() };
+  return { n, p: t, c: "" };
+}
+function pegarLista() {
+  const c = carrera(S.sel); if (!c) return;
+  const filas = $("#pegarTxt").value.split(/\r?\n/).map(parseLinea).filter(Boolean);
+  if (!filas.length) return;
+  let auto = 1;
+  for (const f of filas) {
+    const n = f.n || auto; auto = n + 1;
+    if (n < 1 || n > 12) continue;
+    if (n > S.cfg.canchas) { S.cfg.canchas = n; S.carreras.forEach(ajustarLanes); pintarFilas() }
+    ajustarLanes(c);
+    c.lanes[n - 1] = { p: f.p, c: f.c || clubDe(f.p) };
+  }
+  $("#pegarTxt").value = ""; $("#pegarBox").style.display = "none";
+  pintarTodo(); toast(filas.length + " canchas cargadas");
+}
+
+/* ---- planillas ---- */
+async function leerTexto(f) {
+  const buf = await f.arrayBuffer();
+  let t = new TextDecoder("utf-8").decode(buf);
+  if (t.includes("�")) t = new TextDecoder("windows-1252").decode(buf); // Excel en Windows
+  return t.replace(/^﻿/, "");
+}
+function splitCSV(linea, d) {
+  const out = []; let cur = "", q = false;
+  for (let i = 0; i < linea.length; i++) {
+    const ch = linea[i];
+    if (q) { if (ch === '"') { if (linea[i + 1] === '"') { cur += '"'; i++ } else q = false } else cur += ch }
+    else if (ch === '"') q = true; else if (ch === d) { out.push(cur); cur = "" } else cur += ch;
+  }
+  out.push(cur); return out.map(s => s.trim());
+}
+function importarTabla(txt) {
+  const lineas = txt.split(/\r?\n/).filter(l => l.trim());
+  if (!lineas.length) return toast("No hay datos");
+  const d = lineas[0].includes("\t") ? "\t" : (lineas[0].split(";").length >= lineas[0].split(",").length ? ";" : ",");
+  let filas = lineas.map(l => splitCSV(l, d));
+  if (!/^\d+$/.test(filas[0][0])) filas = filas.slice(1); // encabezado
+  let nuevas = 0, cargadas = 0, malas = 0;
+  for (const [num, serie = "", cancha, pal = "", club = ""] of filas) {
+    if (/^(#|prueba)/i.test(num || "")) continue; // filas de referencia / encabezados
+    if (!/^\d+$/.test(num || "") || !/^\d+$/.test(cancha || "")) { malas++; continue }
+    let p = S.pruebas.find(x => String(x.num) === num);
+    if (!p) { p = { id: uid(), num: +num, cat: "Prueba " + num, sexo: "", bote: "", dist: "", titulo: "" }; S.pruebas.push(p) }
+    const s = serie || "Final";
+    let c = S.carreras.find(x => x.pruebaId === p.id && (x.serie || "").toLowerCase() === s.toLowerCase());
+    if (!c) { c = crear(p.id, s, false); nuevas++ }
+    const n = +cancha; if (n < 1 || n > 12) { malas++; continue }
+    if (n > S.cfg.canchas) { S.cfg.canchas = n; S.carreras.forEach(ajustarLanes) }
+    ajustarLanes(c); c.lanes[n - 1] = { p: pal, c: club }; cargadas++;
+  }
+  if (!S.sel) S.sel = ordenadas()[0]?.id || null;
+  pintarFilas(); pintarTodo();
+  $("#csvPaste").value = "";
+  alert(`Listo: ${cargadas} canchas cargadas, ${nuevas} carreras nuevas.` + (malas ? `\n${malas} filas no se entendieron (revisá que Prueba y Cancha sean números).` : ""));
+}
+function csvCampo(s) { s = String(s ?? ""); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
+function plantilla() {
+  let t = "Prueba;Serie;Cancha;Palistas;Club\r\n";
+  t += "29;Serie 2;1;LISANDA FELIPE/FAVERO LUCIANO;CLUB REGATAS LA PLATA\r\n29;Serie 2;2;CAMPILLO XAVIER/GALANT FAUSTO;CLUB DE REGATAS BARADERO\r\n";
+  t += "\r\nPrueba;Referencia (no importar estas filas)\r\n";
+  [...S.pruebas].sort((a, b) => a.num - b.num).forEach(p => t += `${csvCampo("#" + p.num)};${csvCampo(tituloPrueba(p))}\r\n`);
+  descargar("planilla-modelo-canchas.csv", "﻿" + t, "text/csv");
+}
+function exportarCSV() {
+  let t = "Prueba;Serie;Cancha;Palistas;Club;Titulo\r\n";
+  ordenadas().forEach(c => { const p = prueba(c.pruebaId); c.lanes.forEach((l, i) => { if (l.p || l.c) t += [p?.num, c.serie, i + 1, l.p, l.c, tituloPrueba(p)].map(csvCampo).join(";") + "\r\n" }) });
+  descargar("canchas-cargadas.csv", "﻿" + t, "text/csv");
+}
+
+/* ---- tabla de pruebas ---- */
+function pintarPruebas() {
+  $("#ptbody").innerHTML = S.pruebas.map((p, i) => `<tr data-id="${p.id}">
+    <td><input data-k="num" type="number" value="${esc(p.num)}"></td>
+    <td><input data-k="cat" value="${esc(p.cat)}"></td>
+    <td><select data-k="sexo">${["M", "F", "X", ""].map(s => `<option ${s === p.sexo ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+    <td><input data-k="bote" value="${esc(p.bote)}"></td>
+    <td><input data-k="dist" value="${esc(p.dist)}"></td>
+    <td><input data-k="titulo" value="${esc(p.titulo)}" placeholder="(automático)"></td>
+    <td class="help" data-tt>${esc(U(tituloPrueba(p)))}</td>
+    <td style="white-space:nowrap"><button class="sm" data-mv="-1">↑</button><button class="sm" data-mv="1">↓</button><button class="sm bad" data-del>✕</button></td></tr>`).join("");
+  $("#ptbody").querySelectorAll("tr").forEach(tr => {
+    const p = prueba(tr.dataset.id);
+    tr.querySelectorAll("[data-k]").forEach(inp => inp.oninput = () => {
+      p[inp.dataset.k] = inp.dataset.k === "num" ? (+inp.value || 0) : inp.value;
+      tr.querySelector("[data-tt]").textContent = U(tituloPrueba(p));
+      guardar(); pintarSelPrueba(); pintarEditor(); pintarLista(); pintarPreview(); pintarAire();
+    });
+    tr.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => {
+      const i = S.pruebas.indexOf(p), j = i + +b.dataset.mv; if (j < 0 || j >= S.pruebas.length) return;
+      [S.pruebas[i], S.pruebas[j]] = [S.pruebas[j], S.pruebas[i]]; pintarPruebas(); guardar();
+    });
+    tr.querySelector("[data-del]").onclick = () => {
+      const usadas = S.carreras.filter(c => c.pruebaId === p.id).length;
+      if (!confirm(`¿Borrar la prueba "${tituloPrueba(p)}"?` + (usadas ? `\nTambién se borran sus ${usadas} carreras cargadas.` : ""))) return;
+      S.pruebas = S.pruebas.filter(x => x !== p); S.carreras = S.carreras.filter(c => c.pruebaId !== p.id);
+      if (!carrera(S.sel)) S.sel = ordenadas()[0]?.id || null; if (!carrera(S.aire)) S.aire = null;
+      pintarTodo();
+    };
+  });
+}
+
+/* ---- configuración ---- */
+function pintarConfig() {
+  const cf = S.cfg;
+  const set = (id, v) => $("#" + id).value = v;
+  set("cfCanchas", cf.canchas); set("cfFondo", cf.fondo); set("cfColorFondo", cf.colorFondo); set("cfC1", cf.c1); set("cfC2", cf.c2);
+  set("cfTexto", cf.texto); set("cfAncho", cf.ancho); set("cfOffset", cf.offset); set("cfFont", cf.font); set("cfSep", cf.sep);
+  set("cfSM", cf.sM); set("cfSF", cf.sF); set("cfSX", cf.sX); set("cfClubes", cf.clubes);
+  set("cfMay", cf.may ? "1" : "0"); set("cfVacias", cf.vacias ? "1" : "0");
+  pintarPreview();
+}
+function reducirImagen(f, maxW, tipo) {
+  return new Promise(ok => {
+    const img = new Image(); img.onload = () => {
+      const k = Math.min(1, maxW / img.width); const cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      ok(cv.toDataURL(tipo, .85)); URL.revokeObjectURL(img.src);
+    }; img.src = URL.createObjectURL(f);
+  });
+}
+</script>
+</body>
+</html>
