@@ -290,8 +290,8 @@ CLUB DE REGATAS BARADERO
           <label>Cantidad de canchas <input type="number" id="cfCanchas" min="1" max="60"></label>
           <label>Fondo
             <select id="cfFondo">
+              <option value="chroma">Verde chroma (para recortar en OBS)</option>
               <option value="imagen">Imagen (foto del lugar)</option>
-              <option value="chroma">Verde chroma (para recortar)</option>
               <option value="color">Color liso</option>
               <option value="transparente">Transparente</option>
             </select>
@@ -335,7 +335,7 @@ CLUB DE REGATAS BARADERO
         <li><b>Cargar todo de una vez (lo más rápido):</b> en <b>📥 Grilla Excel</b> pegá el bloque copiado de Excel (o abrí el archivo). Se separa solo cada casilla —cancha, palistas, club— y se arman todas las carreras. Revisás y tocás <b>✔ Cargar todo</b>.</li>
         <li><b>Cargar a mano:</b> tocá <b>+ Serie</b>, elegí la prueba y escribí la serie (Serie 1, Final, etc.). Escribí palistas y club en cada cancha. <b>Enter</b> salta al siguiente casillero. El club se autocompleta y, si el mismo palista ya corrió, el club se completa solo.</li>
         <li><b>Rápido:</b> si te pasan la lista por WhatsApp o Excel, usá <b>📋 Pegar lista</b>. Si tenés todas las inscripciones en una planilla, usá <b>📥 Grilla Excel</b>.</li>
-        <li><b>Transmitir:</b> tocá <b>📺 Abrir pantalla</b>. Se abre una ventana con el cartel. En OBS/Streamlabs agregá una fuente <b>"Captura de ventana"</b> y elegí esa ventana. Con fondo <b>Verde chroma</b> le podés poner el filtro "Clave de croma" para que el cartel quede sobre la cámara.</li>
+        <li><b>Transmitir:</b> tocá <b>📺 Abrir pantalla</b>. Se abre una ventana con el cartel. En OBS/Streamlabs agregá una fuente <b>"Captura de ventana"</b> y elegí esa ventana. El fondo viene en <b>verde chroma</b>: le ponés el filtro "Clave de croma" para que el cartel quede sobre la cámara.</li>
         <li><b>Durante la regata:</b> con <b>▶</b> / <b>◀</b> (o las flechas del teclado) pasás a la carrera siguiente. <b>Ocultar</b> saca el cartel de la pantalla. Podés seguir cargando otras carreras mientras una está al aire.</li>
         <li><b>Guardado:</b> todo queda guardado en esta computadora y navegador. Igual hacé una <b>copia de seguridad</b> cada tanto.</li>
       </ol>
@@ -484,7 +484,7 @@ const CLUBES_BASE = [
 ];
 
 const CFG_BASE = {
-  canchas: 9, fondo: "imagen", colorFondo: "#5d6b78", img: "", logo: "",
+  canchas: 9, fondo: "chroma", colorFondo: "#00b140", img: "", logo: "",
   c1: "#d7f0fc", c2: "#7cc8ef", texto: "#0b1d33", ancho: 1240, offset: 0, font: 40,
   may: true, vacias: false, estilo: "escalonado", visibles: 10, vel: 50, pausa: 3, cNum: "#0b4f86", cClub: "#0d5c99", sep: " - ", sM: "CABALLEROS", sF: "DAMAS", sX: "MIXTO",
   clubes: CLUBES_BASE.join("\n")
@@ -508,6 +508,11 @@ let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) } catch (e) { S = null }
 if (!S || !S.pruebas) S = estadoNuevo();
 S.cfg = { ...CFG_BASE, ...S.cfg };
+// Fondo verde chroma de fábrica (también para quien ya tenía el cielo gris sin foto propia)
+if (!S.cfg.chromaV) {
+  if ((S.cfg.fondo === "imagen" && !S.cfg.img) || (S.cfg.fondo === "chroma" && S.cfg.colorFondo === "#5d6b78")) { S.cfg.fondo = "chroma"; S.cfg.colorFondo = "#00b140" }
+  S.cfg.chromaV = 1;
+}
 
 const bc = ("BroadcastChannel" in window) ? new BroadcastChannel(KEY) : null;
 let saveT;
@@ -903,7 +908,7 @@ function iniciarEditor() {
     let v = e.target.value; if (["canchas", "ancho", "offset", "font", "visibles", "vel", "pausa"].includes(k)) v = +v || 0;
     if (k === "canchas") v = Math.min(MAX_CANCHAS, Math.max(1, v));
     S.cfg[k] = v;
-    if (k === "fondo" && v === "chroma" && S.cfg.colorFondo === CFG_BASE.colorFondo) { S.cfg.colorFondo = "#00b140"; $("#cfColorFondo").value = "#00b140" }
+    if (k === "fondo" && v === "chroma" && S.cfg.colorFondo === "#5d6b78") { S.cfg.colorFondo = "#00b140"; $("#cfColorFondo").value = "#00b140" }
     if (k === "canchas") { S.carreras.forEach(ajustarLanes); pintarFilas() }
     cambio(true);
   };

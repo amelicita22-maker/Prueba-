@@ -10,6 +10,6 @@ CARGA DE CANCHAS - Programa para Windows
 Transmitir con OBS / Streamlabs:
 - En el programa tocá "Abrir pantalla". Se abre la ventana "PANTALLA - Carga de Canchas".
 - En OBS: Fuente -> "Captura de ventana" -> elegí "PANTALLA - Carga de Canchas".
-- Con fondo "Verde chroma" (pestaña Diseño) + filtro "Clave de croma" el cartel queda sobre la cámara.
+- El fondo viene en verde chroma: en OBS clic derecho en la fuente -> Filtros -> "Clave de croma" (verde) y el cartel queda sobre la cámara.
 
 Tip: podés crear un acceso directo en el escritorio (clic derecho en el .exe -> Enviar a -> Escritorio).
