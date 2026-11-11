@@ -4,7 +4,7 @@ Programa para cargar rápido las canchas (1 a 9) de cada prueba y mostrarlas en 
 con un cartel como el de la tele: **"19- CADETES CABALLEROS K2 500 / SERIE 2"** y la lista
 `1 PALISTA/PALISTA - CLUB`.
 
-Ya trae cargadas las 129 pruebas del **Campeonato Provincial de Velocidad – General Villegas, 14 y 15 de noviembre de 2026**.
+Ya trae cargadas las 122 pruebas del **Campeonato Provincial de Velocidad – General Villegas, 14 y 15 de noviembre de 2026**.
 
 ## Cómo abrirlo
 1. Descargá `index.html` (botón **Code → Download ZIP**, o abrí el archivo y "Download raw").
