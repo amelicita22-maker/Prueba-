@@ -827,7 +827,7 @@ function pintarLista() {
   }).join("") : `<p class="help" style="padding:10px">${S.carreras.length ? "Nada coincide con la búsqueda." : "Todavía no hay carreras. Tocá <b>+ Serie</b> para empezar."}</p>`;
   $("#lista").querySelectorAll(".item").forEach(d => d.onclick = e => {
     if (e.target.dataset.aire) { alAire(e.target.dataset.aire); return }
-    S.sel = d.dataset.id; pintarEditor(); pintarLista(); pintarPreview(); guardar();
+    S.sel = d.dataset.id; irACarga(); pintarEditor(); pintarLista(); pintarPreview(); guardar();
   });
 }
 
@@ -886,7 +886,8 @@ function crearLote() {
   if (n === 1) crear(p.id, "Final"); else for (let i = 1; i <= n; i++) crear(p.id, "Serie " + i, i === 1);
   pintarTodo(); focoPrimero();
 }
-function focoPrimero() { setTimeout(() => $("#lanes input")?.focus(), 30) }
+function irACarga() { if (!$("#v-carga").classList.contains("on")) document.querySelector('#tabs [data-v="carga"]').click() }
+function focoPrimero() { irACarga(); setTimeout(() => $("#lanes input")?.focus(), 30) }
 function duplicar() {
   const c = carrera(S.sel); if (!c) return;
   const d = crear(c.pruebaId, sigSerie(c.serie)); d.lanes = c.lanes.map(l => ({ ...l })); pintarTodo();
