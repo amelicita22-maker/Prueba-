@@ -86,9 +86,10 @@ body.pantalla.transp{background:transparent}
 <header>
   <h1>🛶 Carga de Canchas</h1>
   <div class="tabs" id="tabs">
-    <button data-v="carga" class="on">Carga</button>
+    <button data-v="grilla">📥 Grilla Excel</button>
+    <button data-v="carga">Carga</button>
     <button data-v="pruebas">Pruebas</button>
-    <button data-v="importar">Importar / Exportar</button>
+    <button data-v="importar">Copias / PNG</button>
     <button data-v="config">Diseño</button>
     <button data-v="ayuda">Ayuda</button>
   </div>
@@ -114,8 +115,46 @@ body.pantalla.transp{background:transparent}
     <div id="lista"></div>
   </aside>
 
+  <!-- GRILLA EXCEL -->
+  <section class="view" id="v-grilla">
+    <div class="card">
+      <h2>📥 Cargar grilla de Excel</h2>
+      <p class="help">En Excel seleccioná <b>todo el bloque</b> (pueden ser muchas carreras juntas), copiá con <span class="kbd">Ctrl</span>+<span class="kbd">C</span> y pegalo acá con <span class="kbd">Ctrl</span>+<span class="kbd">V</span>.
+      El programa separa solo cada casilla (cancha, palistas, club) y arma todas las carreras. Si en la grilla hay renglones de título como <b>"19- CADETES CABALLEROS K2 500"</b> o <b>"SERIE 2"</b>, los usa para separar las carreras.</p>
+      <div class="row">
+        <label class="grow">…o abrir el archivo directamente (.xlsx, .xls, .csv) <input type="file" id="gFile" accept=".xlsx,.xls,.ods,.csv,.txt"></label>
+        <button id="gEjemplo">Ver un ejemplo</button>
+        <button id="gPlantilla">⬇ Planilla modelo</button>
+        <button id="gLimpiar">Limpiar</button>
+      </div>
+      <textarea id="gTxt" style="min-height:170px" placeholder="Pegá acá las celdas copiadas de Excel (Ctrl+V)"></textarea>
+    </div>
+    <div class="card" id="gColsCard" style="margin-top:12px;display:none">
+      <h2>1. ¿Qué tiene cada columna?</h2>
+      <p class="help">Se detecta solo. Si alguna columna quedó mal, cambiala en el desplegable. Si hay 2 columnas de "Palista" se juntan con <b>/</b> (ej. K2).</p>
+      <div style="overflow:auto"><table id="gCols" class="ptable"></table></div>
+    </div>
+    <div class="card" id="gResCard" style="margin-top:12px;display:none">
+      <h2>2. Revisá las carreras que se van a cargar</h2>
+      <div class="row">
+        <label class="grow">Si la grilla no dice la prueba, se carga en
+          <select id="gPrueba"></select></label>
+        <label style="width:170px">Serie <input id="gSerie" list="dlSeries"></label>
+      </div>
+      <div class="row help">
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="gReemplazar" checked style="width:auto"> Si la carrera ya existe, reemplazar sus canchas</label>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="gRenum" checked style="width:auto"> Usar los números de prueba que trae la planilla</label>
+      </div>
+      <div id="gRes"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="ok" id="gCargar" style="font-size:16px;padding:10px 18px">✔ Cargar todo</button>
+        <span id="gResumen" class="help"></span>
+      </div>
+    </div>
+  </section>
+
   <!-- CARGA -->
-  <section class="view on" id="v-carga">
+  <section class="view" id="v-carga">
     <div class="cols">
       <div class="card editor" id="editorCard">
         <div class="row">
@@ -187,18 +226,9 @@ body.pantalla.transp{background:transparent}
   <section class="view" id="v-importar">
     <div class="cols">
       <div class="card" style="flex:1 1 420px">
-        <h2>Planilla (Excel / CSV)</h2>
-        <p class="help">Si te mandan las inscripciones en planilla, cargalas todas de una vez. Columnas: <b>Prueba</b> (número) · <b>Serie</b> · <b>Cancha</b> · <b>Palistas</b> · <b>Club</b>. En Excel: "Guardar como → CSV (delimitado por punto y coma)".</p>
-        <div class="row">
-          <button id="btnPlantilla">⬇ Descargar planilla modelo</button>
-          <button id="btnExportCSV">⬇ Exportar todo a planilla</button>
-        </div>
-        <div class="row">
-          <label class="grow">Importar planilla CSV <input type="file" id="fileCSV" accept=".csv,.txt,text/csv"></label>
-        </div>
-        <p class="help">También podés pegar las filas copiadas directo de Excel acá:</p>
-        <textarea id="csvPaste" placeholder="19	Serie 2	1	LISANDA FELIPE/FAVERO LUCIANO	CLUB REGATAS LA PLATA"></textarea>
-        <div class="row" style="margin-top:6px"><button class="ok" id="btnCsvPaste">Importar filas pegadas</button></div>
+        <h2>Planilla</h2>
+        <p class="help">Para cargar inscripciones desde Excel usá la pestaña <b>📥 Grilla Excel</b>. Acá podés bajar todo lo cargado como planilla.</p>
+        <div class="row"><button id="btnExportCSV">⬇ Exportar todo a planilla</button></div>
       </div>
       <div class="card" style="flex:1 1 320px">
         <h2>Copia de seguridad</h2>
@@ -267,8 +297,9 @@ body.pantalla.transp{background:transparent}
     <div class="card" style="max-width:820px">
       <h2>Cómo usarlo</h2>
       <ol>
-        <li><b>Cargar:</b> tocá <b>+ Serie</b>, elegí la prueba y escribí la serie (Serie 1, Final, etc.). Escribí palistas y club en cada cancha. <b>Enter</b> salta al siguiente casillero. El club se autocompleta y, si el mismo palista ya corrió, el club se completa solo.</li>
-        <li><b>Rápido:</b> si te pasan la lista por WhatsApp o Excel, usá <b>📋 Pegar lista</b>. Si tenés todas las inscripciones en una planilla, usá <b>Importar / Exportar</b>.</li>
+        <li><b>Cargar todo de una vez (lo más rápido):</b> en <b>📥 Grilla Excel</b> pegá el bloque copiado de Excel (o abrí el archivo). Se separa solo cada casilla —cancha, palistas, club— y se arman todas las carreras. Revisás y tocás <b>✔ Cargar todo</b>.</li>
+        <li><b>Cargar a mano:</b> tocá <b>+ Serie</b>, elegí la prueba y escribí la serie (Serie 1, Final, etc.). Escribí palistas y club en cada cancha. <b>Enter</b> salta al siguiente casillero. El club se autocompleta y, si el mismo palista ya corrió, el club se completa solo.</li>
+        <li><b>Rápido:</b> si te pasan la lista por WhatsApp o Excel, usá <b>📋 Pegar lista</b>. Si tenés todas las inscripciones en una planilla, usá <b>📥 Grilla Excel</b>.</li>
         <li><b>Transmitir:</b> tocá <b>📺 Abrir pantalla</b>. Se abre una ventana con el cartel. En OBS/Streamlabs agregá una fuente <b>"Captura de ventana"</b> y elegí esa ventana. Con fondo <b>Verde chroma</b> le podés poner el filtro "Clave de croma" para que el cartel quede sobre la cámara.</li>
         <li><b>Durante la regata:</b> con <b>▶</b> / <b>◀</b> (o las flechas del teclado) pasás a la carrera siguiente. <b>Ocultar</b> saca el cartel de la pantalla. Podés seguir cargando otras carreras mientras una está al aire.</li>
         <li><b>Guardado:</b> todo queda guardado en esta computadora y navegador. Igual hacé una <b>copia de seguridad</b> cada tanto.</li>
@@ -650,10 +681,7 @@ function iniciarEditor() {
   $("#filtro").oninput = pintarLista;
 
   // importar / exportar
-  $("#btnPlantilla").onclick = plantilla;
   $("#btnExportCSV").onclick = exportarCSV;
-  $("#fileCSV").onchange = async e => { const f = e.target.files[0]; if (f) importarTabla(await leerTexto(f)); e.target.value = "" };
-  $("#btnCsvPaste").onclick = () => importarTabla($("#csvPaste").value);
   $("#btnBackup").onclick = () => descargar(`canchas-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S), "application/json");
   $("#fileJSON").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -710,7 +738,9 @@ function iniciarEditor() {
   window.addEventListener("storage", e => { if (e.key === KEY) { recargarEstado(); pintarTodo(true) } });
 
   if (!carrera(S.sel)) S.sel = ordenadas()[0]?.id || null;
+  gIniciar();
   pintarTodo();
+  document.querySelector(`#tabs [data-v="${S.carreras.length ? "carga" : "grilla"}"]`).click();
 }
 
 function cambio(todo) {
@@ -719,7 +749,7 @@ function cambio(todo) {
 }
 
 function pintarTodo(sinGuardar) {
-  pintarSelPrueba(); pintarEditor(); pintarLista(); pintarPreview(); pintarAire(); pintarDatalists();
+  pintarSelPrueba(); gRefrescarSelect(); pintarEditor(); pintarLista(); pintarPreview(); pintarAire(); pintarDatalists();
   if ($("#v-pruebas").classList.contains("on")) pintarPruebas();
   if (!sinGuardar) guardar();
 }
@@ -927,42 +957,246 @@ function splitCSV(linea, d) {
   }
   out.push(cur); return out.map(s => s.trim());
 }
-function importarTabla(txt) {
-  const lineas = txt.split(/\r?\n/).filter(l => l.trim());
-  if (!lineas.length) return toast("No hay datos");
-  const d = lineas[0].includes("\t") ? "\t" : (lineas[0].split(";").length >= lineas[0].split(",").length ? ";" : ",");
-  let filas = lineas.map(l => splitCSV(l, d));
-  if (!/^\d+$/.test(filas[0][0])) filas = filas.slice(1); // encabezado
-  let nuevas = 0, cargadas = 0, malas = 0;
-  for (const [num, serie = "", cancha, pal = "", club = ""] of filas) {
-    if (/^(#|prueba)/i.test(num || "")) continue; // filas de referencia / encabezados
-    if (!/^\d+$/.test(num || "") || !/^\d+$/.test(cancha || "")) { malas++; continue }
-    let p = S.pruebas.find(x => String(x.num) === num);
-    if (!p) { p = { id: uid(), num: +num, cat: "Prueba " + num, sexo: "", bote: "", dist: "", titulo: "" }; S.pruebas.push(p) }
-    const s = serie || "Final";
-    let c = S.carreras.find(x => x.pruebaId === p.id && (x.serie || "").toLowerCase() === s.toLowerCase());
-    if (!c) { c = crear(p.id, s, false); nuevas++ }
-    const n = +cancha; if (n < 1 || n > 12) { malas++; continue }
-    if (n > S.cfg.canchas) { S.cfg.canchas = n; S.carreras.forEach(ajustarLanes) }
-    ajustarLanes(c); c.lanes[n - 1] = { p: pal, c: club }; cargadas++;
-  }
-  if (!S.sel) S.sel = ordenadas()[0]?.id || null;
-  pintarFilas(); pintarTodo();
-  $("#csvPaste").value = "";
-  alert(`Listo: ${cargadas} canchas cargadas, ${nuevas} carreras nuevas.` + (malas ? `\n${malas} filas no se entendieron (revisá que Prueba y Cancha sean números).` : ""));
-}
 function csvCampo(s) { s = String(s ?? ""); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 function plantilla() {
-  let t = "Prueba;Serie;Cancha;Palistas;Club\r\n";
-  t += "29;Serie 2;1;LISANDA FELIPE/FAVERO LUCIANO;CLUB REGATAS LA PLATA\r\n29;Serie 2;2;CAMPILLO XAVIER/GALANT FAUSTO;CLUB DE REGATAS BARADERO\r\n";
-  t += "\r\nPrueba;Referencia (no importar estas filas)\r\n";
-  [...S.pruebas].sort((a, b) => a.num - b.num).forEach(p => t += `${csvCampo("#" + p.num)};${csvCampo(tituloPrueba(p))}\r\n`);
-  descargar("planilla-modelo-canchas.csv", "﻿" + t, "text/csv");
+  const t = "Prueba;Serie;Cancha;Palista 1;Palista 2;Club\r\n29;Serie 2;1;LISANDA FELIPE;FAVERO LUCIANO;CLUB REGATAS LA PLATA\r\n29;Serie 2;2;CAMPILLO XAVIER;GALANT FAUSTO;CLUB DE REGATAS BARADERO\r\n28;Final;1;PEREZ JUAN;;KAYAK CLUB LA BOTERA\r\n";
+  descargar("planilla-modelo-canchas.csv", "\uFEFF" + t, "text/csv");
 }
 function exportarCSV() {
   let t = "Prueba;Serie;Cancha;Palistas;Club;Titulo\r\n";
   ordenadas().forEach(c => { const p = prueba(c.pruebaId); c.lanes.forEach((l, i) => { if (l.p || l.c) t += [p?.num, c.serie, i + 1, l.p, l.c, tituloPrueba(p)].map(csvCampo).join(";") + "\r\n" }) });
   descargar("canchas-cargadas.csv", "﻿" + t, "text/csv");
+}
+
+/* ================= GRILLA DE EXCEL ================= */
+const ROLES = { cancha: "Cancha", palista: "Palista", club: "Club", prueba: "Prueba", serie: "Serie", texto: "Texto completo", ignorar: "Ignorar" };
+const G = { rows: [], roles: [], header: false, manual: false, groups: [] };
+const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/["“”'´`]/g, "").replace(/\s+/g, " ").trim();
+const RX_SERIE = /\b(SEMI\s*FINAL|SEMIFINAL|SEMI|FINAL|SERIE|HEAT|CONTRARRELOJ|REPECHAJE)\b\s*(?:N[°º]?\s*)?(\d{1,2}|[A-D]\b)?/;
+const enteroCancha = v => { const m = /^(\d{1,2})[°º.)]?$/.exec(String(v || "").trim()); return m && +m[1] >= 1 && +m[1] <= 12 ? +m[1] : null };
+
+function tokens(s) {
+  const out = new Set();
+  const sx = { M: [S.cfg.sM, "CABALLEROS", "VARONES", "HOMBRES", "MASCULINO", "MASCULINOS", "MASC", "M"], F: [S.cfg.sF, "DAMAS", "MUJERES", "FEMENINO", "FEMENINAS", "FEMENINO", "FEM", "F"], X: [S.cfg.sX, "MIXTO", "MIXTOS", "MIXTA", "X"] };
+  for (let t of norm(s).split(/[\s,]+/)) {
+    t = t.replace(/^(\d+)(M|MTS|MTS\.|METROS)$/, "$1"); if (!t || /^(MTS\.?|METROS|-|–)$/.test(t)) continue;
+    let k = Object.keys(sx).find(x => sx[x].some(w => norm(w) === t));
+    out.add(k ? "#" + k : t);
+  }
+  return out;
+}
+function matchPrueba(cat) {
+  const h = tokens(cat); let best = null, sc = 0;
+  for (const p of S.pruebas) {
+    const k = [...tokens(p.titulo || [p.cat, p.sexo ? "#" + p.sexo : "", p.bote, p.dist].join(" "))].filter(t => t !== "#");
+    if (k.length && k.every(t => h.has(t)) && k.length > sc) { best = p; sc = k.length }
+  }
+  return best;
+}
+function parseEncabezado(t) {
+  let s = norm(t).replace(/^(PRUEBA|CARRERA|REGATA)\s*N?[°º]?\s*/, "");
+  let num = null, serie = "";
+  const m = /^(\d{1,3})(?:\s*[-–.)°º:]+\s*|\s+|$)/.exec(s);
+  if (m) { num = +m[1]; s = s.slice(m[0].length) }
+  const r = RX_SERIE.exec(s);
+  if (r) {
+    const base = /SEMI/.test(r[1]) ? "Semifinal" : r[1] === "FINAL" ? "Final" : r[1] === "CONTRARRELOJ" ? "Contrarreloj" : r[1] === "REPECHAJE" ? "Repechaje" : "Serie";
+    serie = base + (r[2] ? " " + r[2] : ""); s = s.replace(r[0], " ");
+  }
+  const cat = s.replace(/\s+/g, " ").replace(/^[\s\-–.:|,·]+|[\s\-–.:|,·]+$/g, "");
+  return { num, serie, cat };
+}
+function esEncabezado(t) {
+  const n = norm(t);
+  if (/[\/]/.test(n) && / - /.test(n)) return false;           // "PALISTA/PALISTA - CLUB"
+  if (RX_SERIE.test(n) || /^(PRUEBA|CARRERA|REGATA)\b/.test(n)) return true;
+  const { cat } = parseEncabezado(t);
+  if (cat && matchPrueba(cat)) return true;
+  return /\b(K1|K2|K4|C1|C2|C4|430)\b/.test(n) && /\b(200|500|1000|2000|5000)\b/.test(n);
+}
+
+async function gArchivo(f) {
+  let txt;
+  if (/\.(xlsx|xls|ods)$/i.test(f.name)) {
+    try {
+      if (!window.XLSX) await new Promise((ok, mal) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; s.onload = ok; s.onerror = mal; document.head.appendChild(s) });
+      const wb = XLSX.read(await f.arrayBuffer());
+      txt = wb.SheetNames.map(n => XLSX.utils.sheet_to_csv(wb.Sheets[n], { FS: "\t", blankrows: false })).join("\n");
+    } catch (e) { return alert("Para abrir archivos .xlsx directamente hace falta internet.\nSin internet: abrí el Excel, seleccioná todo (Ctrl+A), copiá (Ctrl+C) y pegalo acá (Ctrl+V).") }
+  } else {
+    txt = await leerTexto(f);
+    if (!txt.includes("\t")) { const l0 = txt.split(/\r?\n/)[0] || ""; const d = l0.split(";").length >= l0.split(",").length ? ";" : ","; txt = txt.split(/\r?\n/).map(l => splitCSV(l, d).join("\t")).join("\n") }
+  }
+  $("#gTxt").value = txt; G.manual = false; gAnalizar();
+}
+
+function gAnalizar() {
+  const lines = $("#gTxt").value.replace(/\r/g, "").split("\n");
+  const tab = lines.some(l => l.includes("\t"));
+  const semi = !tab && lines.filter(l => l.includes(";")).length > lines.filter(l => l.trim()).length / 2;
+  let rows = lines.map(l => (tab ? l.split("\t") : semi ? splitCSV(l, ";") : [l]).map(c => c.replace(/ /g, " ").replace(/\s+/g, " ").trim().replace(/^"(.*)"$/, "$1")))
+    .filter(r => r.some(Boolean));
+  const nc = Math.max(0, ...rows.map(r => r.length));
+  const keep = [...Array(nc).keys()].filter(i => rows.some(r => r[i]));
+  G.rows = rows.map(r => keep.map(i => r[i] || ""));
+  if (!G.manual || G.roles.length !== keep.length) gDetectar();
+  gConstruir(); gPintar();
+}
+
+function gDetectar() {
+  const R = G.rows, n = R[0]?.length || 0;
+  G.header = false; G.roles = Array(n).fill("ignorar");
+  if (n === 1) { G.roles = ["texto"]; return }
+  const KW = [["cancha", /^(CANCHA|CANCHAS|CARRIL|ANDARIVEL|CALLE|LANE|N|NRO|NO|#)\.?°?$/], ["palista", /PALIST|NOMBRE|APELLIDO|TRIPUL|DEPORTISTA|ATLETA|COMPETIDOR|INTEGRANTE/], ["club", /CLUB|INSTITUC|ENTIDAD|EQUIPO|ESCUELA|DELEGAC/], ["serie", /^(SERIE|SERIES|HEAT|FASE|RONDA)$/], ["prueba", /PRUEBA|CARRERA|CATEGOR|REGATA|EVENTO/]];
+  const h = (R[0] || []).map(c => { const t = norm(c).replace(/[°º]/g, ""); const k = KW.find(([, rx]) => rx.test(t)); return k ? k[0] : null });
+  if (h.filter(Boolean).length >= 2) { G.header = true; G.roles = h.map(x => x || "ignorar"); return }
+  const datos = R.filter(r => r.filter(Boolean).length >= 2);
+  const st = [...Array(n).keys()].map(i => {
+    const v = datos.map(r => r[i]).filter(Boolean);
+    return { i, cant: v.length, ent: v.filter(x => /^\d{1,3}[°º.)]?$/.test(x)).length / (v.length || 1), ser: v.filter(x => RX_SERIE.test(norm(x))).length / (v.length || 1) };
+  }).filter(s => s.cant);
+  const nums = st.filter(s => s.ent > .8), ser = st.find(s => s.ser > .6 && s.ent <= .8);
+  if (nums.length >= 2) { G.roles[nums[0].i] = "prueba"; G.roles[nums[nums.length - 1].i] = "cancha" }
+  else if (nums.length === 1) G.roles[nums[0].i] = "cancha";
+  if (ser) G.roles[ser.i] = "serie";
+  const txt = st.filter(s => G.roles[s.i] === "ignorar");
+  if (txt.length === 1) G.roles[txt[0].i] = nums.length ? "palista" : "texto";
+  else if (txt.length >= 2) { txt.forEach(s => G.roles[s.i] = "palista"); G.roles[txt[txt.length - 1].i] = "club" }
+}
+
+function gConstruir() {
+  const groups = new Map(); let ctx = { ref: null, serie: null }, last = null, g = null;
+  const grupo = () => {
+    const key = (ctx.ref ? `${ctx.ref.num}|${ctx.ref.cat}` : "def") + "|" + norm(ctx.serie || "");
+    if (!groups.has(key)) {
+      const ref = ctx.ref; let sel = "";
+      if (ref) { const p = ref.cat ? matchPrueba(ref.cat) : S.pruebas.find(x => +x.num === ref.num); sel = p ? p.id : "__nueva" }
+      groups.set(key, { ref, serie: ctx.serie || "", sel, lanes: {}, auto: 1 });
+    }
+    return groups.get(key);
+  };
+  const lane = (n, p, c) => {
+    g = grupo(); if (!n) n = g.auto; g.auto = n + 1;
+    last = g.lanes[n] = { p: p || "", c: c || "" };
+  };
+  G.rows.forEach((r, idx) => {
+    if (G.header && idx === 0) return;
+    const by = k => r.filter((_, i) => G.roles[i] === k && r[i]);
+    const cancha = enteroCancha(by("cancha")[0]);
+    const pals = by("palista"), clubs = by("club"), texto = by("texto").join(" "), pr = by("prueba")[0], se = by("serie")[0];
+    if (pr) { const h = parseEncabezado(pr); if (!ctx.ref || ctx.ref.num !== h.num || ctx.ref.cat !== h.cat) { ctx.ref = { num: h.num, cat: h.cat }; if (!se) ctx.serie = h.serie || null } }
+    if (se) ctx.serie = parseEncabezado(se).serie || se;
+    if (cancha && (pals.length || clubs.length)) { lane(cancha, pals.join("/"), clubs.join(" - ")); return }
+    const llenas = r.filter(Boolean), t = llenas.join(" ");
+    if (llenas.length <= 2 && esEncabezado(t)) {
+      const h = parseEncabezado(t);
+      if (h.num != null || h.cat) { ctx.ref = { num: h.num, cat: h.cat }; ctx.serie = h.serie || null } else if (h.serie) ctx.serie = h.serie;
+      last = null; return;
+    }
+    if (texto || (!cancha && llenas.length === 1 && !pals.length && !clubs.length)) {
+      const pl = parseLinea(texto || t); if (pl) { if (!pl.n && last && !pl.c && !/\d/.test(pl.p)) { last.p += "/" + pl.p; return } lane(pl.n, pl.p, pl.c) } return;
+    }
+    if (!cancha && last && (pals.length || clubs.length)) {   // renglón de abajo: segundo palista del mismo bote
+      if (pals.length) last.p = [last.p, ...pals].filter(Boolean).join("/");
+      clubs.forEach(c => { if (!last.c) last.c = c; else if (norm(last.c) !== norm(c)) last.c += " - " + c });
+      return;
+    }
+    if (cancha) lane(cancha, pals.join("/"), clubs.join(" - "));
+    else if (pals.length || clubs.length) lane(null, pals.join("/"), clubs.join(" - "));
+  });
+  G.groups = [...groups.values()].filter(x => Object.keys(x.lanes).length);
+}
+
+function gPintar() {
+  const hay = G.rows.length > 0;
+  $("#gColsCard").style.display = $("#gResCard").style.display = hay ? "block" : "none";
+  if (!hay) return;
+  const opts = r => Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === r ? "selected" : ""}>${v}</option>`).join("");
+  const vis = G.rows.slice(0, 14);
+  $("#gCols").innerHTML = `<thead><tr>${G.roles.map((r, i) => `<th><select data-col="${i}">${opts(r)}</select></th>`).join("")}</tr></thead><tbody>` +
+    vis.map((r, i) => `<tr style="${G.header && i === 0 ? "opacity:.45" : ""}">${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") +
+    (G.rows.length > vis.length ? `<tr><td colspan="${G.roles.length}" class="help">… y ${G.rows.length - vis.length} filas más</td></tr>` : "") + "</tbody>";
+  $("#gCols").querySelectorAll("select").forEach(s => s.onchange = () => { G.roles[s.dataset.col] = s.value; G.manual = true; gConstruir(); gPintar() });
+
+  const ps = [...S.pruebas].sort((a, b) => a.num - b.num);
+  const selP = (g) => `<select data-g="sel">${g.ref ? "" : `<option value="">(la de arriba: ${esc(tituloPrueba(prueba($("#gPrueba").value)))})</option>`}` +
+    (g.ref && g.sel === "__nueva" ? `<option value="__nueva" selected>➕ Nueva: ${esc(U((g.ref.num ?? "") + "- " + (g.ref.cat || "PRUEBA")))}</option>` : "") +
+    ps.map(p => `<option value="${p.id}" ${p.id === g.sel ? "selected" : ""}>${esc(tituloPrueba(p))}</option>`).join("") + "</select>";
+  let total = 0;
+  $("#gRes").innerHTML = G.groups.map((g, k) => {
+    const ns = Object.keys(g.lanes).map(Number).sort((a, b) => a - b); total += ns.length;
+    const pid = g.sel || $("#gPrueba").value, serie = g.ref ? g.serie : (g.serie || $("#gSerie").value);
+    const existe = pid !== "__nueva" && S.carreras.some(c => c.pruebaId === pid && norm(c.serie) === norm(serie));
+    return `<div class="card" style="background:var(--panel2);margin-bottom:8px" data-k="${k}">
+      <div class="row"><label class="grow">Prueba ${selP(g)}</label>
+      <label style="width:170px">Serie <input data-g="serie" list="dlSeries" value="${esc(g.ref ? g.serie : g.serie)}" placeholder="${esc(g.ref ? "" : $("#gSerie").value)}"></label>
+      <span class="help" style="padding-bottom:8px">${ns.length} canchas${existe ? " · <b style='color:var(--warn)'>ya existe</b>" : " · nueva"}${renumTxt(g, pid)}</span></div>
+      <table style="font-size:13px">${ns.map(n => `<tr><td class="c" style="font-size:14px;width:30px">${n}</td><td>${esc(g.lanes[n].p) || "<i class='help'>—</i>"}</td><td>${esc(g.lanes[n].c) || "<i class='help'>sin club</i>"}</td></tr>`).join("")}</table></div>`;
+  }).join("") || `<p class="help">No encontré canchas en lo que pegaste. Revisá en el paso 1 que haya una columna "Cancha" y una "Palista".</p>`;
+  $("#gResumen").textContent = `${G.groups.length} carrera(s), ${total} canchas`;
+  $("#gRes").querySelectorAll("[data-k]").forEach(d => {
+    const g = G.groups[d.dataset.k];
+    d.querySelector('[data-g="sel"]').onchange = e => { g.sel = e.target.value; gPintar() };
+    d.querySelector('[data-g="serie"]').oninput = e => { g.serie = e.target.value };
+  });
+}
+
+function renumTxt(g, pid) {
+  const p = prueba(pid);
+  return $("#gRenum").checked && p && g.ref && g.ref.num != null && +p.num !== g.ref.num ? ` · pasa a ser la <b>N° ${g.ref.num}</b>` : "";
+}
+function gCargar() {
+  if (!G.groups.length) return toast("No hay nada para cargar");
+  const reemplazar = $("#gReemplazar").checked, renum = $("#gRenum").checked;
+  let primera = null, nuevas = 0, canchas = 0;
+  for (const g of G.groups) {
+    let p;
+    if (g.sel === "__nueva") {
+      const max = Math.max(0, ...S.pruebas.map(x => +x.num || 0));
+      p = { id: uid(), num: g.ref.num ?? max + 1, cat: "", sexo: "", bote: "", dist: "", titulo: (g.ref.cat || "Prueba").toLocaleUpperCase("es") };
+      S.pruebas.push(p); g.sel = p.id;
+    } else p = prueba(g.sel || $("#gPrueba").value);
+    if (!p) continue;
+    if (renum && g.ref && g.ref.num != null && +p.num !== g.ref.num) p.num = g.ref.num;
+    const serie = (g.serie || (g.ref ? "" : $("#gSerie").value)).trim();
+    let c = S.carreras.find(x => x.pruebaId === p.id && norm(x.serie) === norm(serie));
+    if (!c) { c = crear(p.id, serie, false); nuevas++ } else if (reemplazar) c.lanes = lanesVacias(S.cfg.canchas);
+    for (const [n, l] of Object.entries(g.lanes)) {
+      if (+n > S.cfg.canchas) { S.cfg.canchas = +n; S.carreras.forEach(ajustarLanes) }
+      ajustarLanes(c); c.lanes[n - 1] = { p: l.p, c: l.c || clubDe(l.p) }; canchas++;
+    }
+    primera = primera || c;
+  }
+  S.sel = primera?.id || S.sel;
+  $("#gTxt").value = ""; G.rows = []; G.groups = []; gPintar();
+  pintarFilas(); pintarTodo();
+  document.querySelector('#tabs [data-v="carga"]').click();
+  toast(`✔ ${canchas} canchas cargadas · ${nuevas} carreras nuevas`);
+}
+
+function gIniciar() {
+  let t;
+  $("#gTxt").oninput = () => { clearTimeout(t); t = setTimeout(() => { G.manual = false; gAnalizar() }, 250) };
+  $("#gFile").onchange = e => { const f = e.target.files[0]; if (f) gArchivo(f); e.target.value = "" };
+  $("#gLimpiar").onclick = () => { $("#gTxt").value = ""; gAnalizar() };
+  $("#gCargar").onclick = gCargar;
+  $("#gPlantilla").onclick = plantilla;
+  $("#gPrueba").onchange = $("#gSerie").oninput = $("#gRenum").onchange = () => gPintar();
+  $("#gEjemplo").onclick = () => {
+    $("#gTxt").value = [
+      "29- CADETES CABALLEROS K2 500", "SERIE 2", "Cancha\tPalista 1\tPalista 2\tClub",
+      "1\tLISANDA FELIPE\tFAVERO LUCIANO\tCLUB REGATAS LA PLATA", "2\tCAMPILLO XAVIER\tGALANT FAUSTO\tCLUB DE REGATAS BARADERO",
+      "3\tVINCENZONI MATEO\tSOBOL FRANCISCO\tCLUB SAN FERNANDO", "4\tPEREZ ARNEZ FRANCISCO\tBASUALDO DANTE\tAGRUPACION DEPORTIVA EL SALADO - CLUB ATLETICO ESTUDIANTES",
+      "", "SERIE 3", "1\tMORALES FELIPE\tSOTELO AGUSTIN\tCLUB NAUTICO EL RIBEREÑO", "2\tDEMARES MANUEL\tDOMINGUEZ PEDRO\tCLUB NAUTICO EL TIMON",
+      "", "28- CADETES CABALLEROS K1 500", "FINAL", "1\tPEREZ JUAN\t\tKAYAK CLUB LA BOTERA", "2\tGOMEZ LUIS\t\tCLUB SAN FERNANDO"].join("\n");
+    G.manual = false; gAnalizar();
+  };
+}
+function gRefrescarSelect() {
+  const c = carrera(S.sel), v = $("#gPrueba").value;
+  $("#gPrueba").innerHTML = [...S.pruebas].sort((a, b) => a.num - b.num).map(p => `<option value="${p.id}">${esc(tituloPrueba(p))}</option>`).join("");
+  $("#gPrueba").value = v && prueba(v) ? v : (c ? c.pruebaId : S.pruebas[0]?.id);
+  if (!$("#gSerie").value) $("#gSerie").value = c ? (c.serie || "Serie 1") : "Serie 1";
 }
 
 /* ---- tabla de pruebas ---- */

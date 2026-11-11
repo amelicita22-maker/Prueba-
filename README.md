@@ -11,10 +11,15 @@ Ya trae cargadas las 122 pruebas del **Campeonato Provincial de Velocidad – Ge
 2. Hacé doble clic: se abre en Chrome / Edge. **No necesita internet.**
 
 ## Uso rápido
+- **📥 Grilla Excel (lo principal)**: seleccionás en Excel todo el bloque de inscripciones (3, 4 o más columnas,
+  muchas carreras juntas), Ctrl+C y Ctrl+V en el panel — o abrís el .xlsx/.csv. El programa separa solo cada casilla:
+  - detecta qué es cada columna (Cancha, Palista, Palista 2, Club, Prueba, Serie) — se puede corregir con un desplegable;
+  - usa los renglones de título (`19- CADETES CABALLEROS K2 500`, `SERIE 2`, `FINAL`) para separar las carreras;
+  - si el segundo palista del K2 está en el renglón de abajo, lo junta con `/`;
+  - muestra cómo va a quedar cada carrera y con **✔ Cargar todo** se cargan todas.
 - **+ Serie** → elegís la prueba, escribís "Serie 1", "Final", etc., y cargás palistas y club en cada cancha.
   `Enter` pasa al siguiente casillero. Los clubes se autocompletan.
 - **📋 Pegar lista**: pegás la lista que te mandaron por WhatsApp o Excel y se reparte sola en las canchas.
-- **Importar / Exportar**: cargar todas las inscripciones desde una planilla (Prueba; Serie; Cancha; Palistas; Club).
 - **📺 Abrir pantalla**: abre la ventana del cartel. En OBS / Streamlabs → *Captura de ventana*.
   Con fondo *Verde chroma* + filtro *Clave de croma* el cartel queda arriba de la cámara.
 - Al aire: `▶` / `◀` o flechas del teclado para pasar de carrera, `O` para ocultar el cartel, `F2` manda al aire la que estás editando.
