@@ -207,7 +207,7 @@ CLUB DE REGATAS BARADERO
           <button class="pri" id="btnAlAire" title="Mandar esta carrera a la pantalla (F2)">▶ Mandar al aire</button>
           <button id="btnDuplicar">Duplicar</button>
           <button id="btnLimpiar">Vaciar canchas</button>
-          <button id="btnPNG">⬇ PNG</button>
+          <button id="btnPNG">⬇ Descargar imagen</button>
           <div class="spacer"></div>
           <button class="bad" id="btnBorrar">Borrar carrera</button>
         </div>
@@ -224,6 +224,7 @@ CLUB DE REGATAS BARADERO
         <div class="card">
           <h2>Vista previa (la que estás editando)</h2>
           <div class="preview" id="preview"></div>
+          <div class="row" style="margin-top:8px"><button class="ok" id="btnPNG2" style="font-size:15px;padding:8px 16px">⬇ Descargar esta imagen (PNG 1920×1080)</button></div>
           <p class="help">La ventana <b>📺 Abrir pantalla</b> muestra la carrera que está <b>AL AIRE</b>. Capturala en OBS / Streamlabs como "Captura de ventana".</p>
         </div>
       </div>
@@ -538,8 +539,18 @@ function ordenadas() {
 }
 function lanesVacias(n) { return Array.from({ length: n }, () => ({ p: "", c: "" })) }
 function ajustarLanes(c) { while (c.lanes.length < S.cfg.canchas) c.lanes.push({ p: "", c: "" }) }
-function descargar(nombre, contenido, tipo) {
+// Dentro de claude.ai se usa la descarga con confirmación; abierto como archivo, un link normal.
+let dlCap;
+async function descargar(nombre, contenido, tipo) {
   const b = contenido instanceof Blob ? contenido : new Blob([contenido], { type: tipo || "text/plain" });
+  if (window.claude?.use) {
+    if (dlCap === undefined) dlCap = await window.claude.use("downloads").catch(() => null);
+    if (dlCap) {
+      try { await dlCap.save({ filename: nombre, data: b }); toast("Descargado ✔"); }
+      catch (e) { if (e?.code !== "declined") toast(e?.code === "rate_limited" ? "Esperá un momento y probá de nuevo" : "No se pudo descargar aquí") }
+      return;
+    }
+  }
   const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nombre;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 500);
 }
@@ -753,7 +764,7 @@ function iniciarEditor() {
   $("#btnDuplicar").onclick = duplicar;
   $("#btnLimpiar").onclick = () => { const c = carrera(S.sel); if (c && confirm("¿Vaciar todas las canchas de esta carrera?")) { c.lanes = lanesVacias(S.cfg.canchas); c.texto = null; pintarTodo() } };
   $("#btnBorrar").onclick = borrarCarrera;
-  $("#btnPNG").onclick = async () => { const c = carrera(S.sel); if (c) descargar(nombreArchivo(c), await pngDe(c)) };
+  $("#btnPNG").onclick = $("#btnPNG2").onclick = async () => { const c = carrera(S.sel); if (!c) return toast("Primero cargá una carrera"); descargar(nombreArchivo(c), await pngDe(c)) };
   $("#datos").oninput = () => {
     const c = carrera(S.sel); if (!c) return;
     c.texto = $("#datos").value; aplicarTexto(c); cambio(); pintarSeparado();
@@ -771,7 +782,7 @@ function iniciarEditor() {
   };
   $("#btnPNGall").onclick = async () => {
     const l = ordenadas(); if (!l.length) return toast("No hay carreras");
-    for (const c of l) { descargar(nombreArchivo(c), await pngDe(c)); await new Promise(r => setTimeout(r, 350)) }
+    for (const c of l) { await descargar(nombreArchivo(c), await pngDe(c)); await new Promise(r => setTimeout(r, 350)) }
   };
   $("#btnBorrarTodo").onclick = () => { if (confirm("¿Borrar TODAS las carreras cargadas? (las pruebas y el diseño quedan)")) { S.carreras = []; S.sel = S.aire = null; pintarTodo() } };
 
