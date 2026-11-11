@@ -11,6 +11,17 @@ Ya trae cargadas las 122 pruebas del **Campeonato Provincial de Velocidad – Ge
 2. Hacé doble clic: se abre en Chrome / Edge. **No necesita internet.**
 
 ## Uso rápido
+- **Un solo casillero (pestaña Carga)**: escribís o pegás todo junto, de arriba hacia abajo:
+  ```
+  1
+  LISANDA FELIPE
+  FAVERO LUCIANO
+  CLUB REGATAS LA PLATA
+  2
+  ...
+  ```
+  Al lado se ve cómo se separa cada **número**, cada **competidor** y cada **institución** (con distinto color),
+  y el cartel los muestra escalonados: número en recuadro, competidores y la institución debajo.
 - **📥 Grilla Excel (lo principal)**: seleccionás en Excel todo el bloque de inscripciones (3, 4 o más columnas,
   muchas carreras juntas), Ctrl+C y Ctrl+V en el panel — o abrís el .xlsx/.csv. El programa separa solo cada casilla:
   - detecta qué es cada columna (Cancha, Palista, Palista 2, Club, Prueba, Serie) — se puede corregir con un desplegable;
