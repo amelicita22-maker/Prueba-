@@ -224,7 +224,9 @@ CLUB DE REGATAS BARADERO
         <div class="card">
           <h2>Vista previa (la que estás editando)</h2>
           <div class="preview" id="preview"></div>
-          <div class="row" style="margin-top:8px"><button class="ok" id="btnPNG2" style="font-size:15px;padding:8px 16px">⬇ Descargar esta imagen (PNG 1920×1080)</button></div>
+          <div class="row" style="margin-top:8px"><button class="ok" id="btnPNG2" style="font-size:15px;padding:8px 16px">⬇ Descargar esta imagen (PNG 1920×1080)</button>
+            <button class="pri" id="btnVideo" style="font-size:15px;padding:8px 16px" hidden>🎬 Descargar video con la lista subiendo</button></div>
+          <p class="help" id="scrollInfo" hidden></p>
           <p class="help">La ventana <b>📺 Abrir pantalla</b> muestra la carrera que está <b>AL AIRE</b>. Capturala en OBS / Streamlabs como "Captura de ventana".</p>
         </div>
       </div>
@@ -280,9 +282,12 @@ CLUB DE REGATAS BARADERO
         <div class="grid2">
           <label>Forma de la lista
             <select id="cfEstilo"><option value="escalonado">Escalonado: número, competidores e institución separados</option><option value="linea">Una línea por cancha (como la captura)</option></select></label>
+          <label>Canchas visibles a la vez (si hay más, la lista sube sola) <input type="number" id="cfVisibles" min="3" max="20"></label>
+          <label>Velocidad de subida (px por segundo) <input type="number" id="cfVel" min="10" max="300" step="5"></label>
+          <label>Pausa arriba y abajo (segundos) <input type="number" id="cfPausa" min="0" max="20" step="0.5"></label>
           <label>Color del número <input type="color" id="cfNum"></label>
           <label>Color de la institución <input type="color" id="cfClub"></label>
-          <label>Cantidad de canchas <input type="number" id="cfCanchas" min="1" max="12"></label>
+          <label>Cantidad de canchas <input type="number" id="cfCanchas" min="1" max="60"></label>
           <label>Fondo
             <select id="cfFondo">
               <option value="imagen">Imagen (foto del lugar)</option>
@@ -481,7 +486,7 @@ const CLUBES_BASE = [
 const CFG_BASE = {
   canchas: 9, fondo: "imagen", colorFondo: "#5d6b78", img: "", logo: "",
   c1: "#d7f0fc", c2: "#7cc8ef", texto: "#0b1d33", ancho: 1240, offset: 0, font: 40,
-  may: true, vacias: false, estilo: "escalonado", cNum: "#0b4f86", cClub: "#0d5c99", sep: " - ", sM: "CABALLEROS", sF: "DAMAS", sX: "MIXTO",
+  may: true, vacias: false, estilo: "escalonado", visibles: 10, vel: 50, pausa: 3, cNum: "#0b4f86", cClub: "#0d5c99", sep: " - ", sM: "CABALLEROS", sF: "DAMAS", sX: "MIXTO",
   clubes: CLUBES_BASE.join("\n")
 };
 
@@ -598,8 +603,7 @@ function svgCartel(c, opt = {}) {
   </defs>`;
   if (!c || opt.oculto) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">${defs}${bg}</svg>`;
 
-  const bw = +cf.ancho || 1240, bx = (W - bw) / 2 + (+cf.offset || 0);
-  const tY = 52, tH = 135, lY = 205, lH = H - lY - 45;
+  const { bw, bx, lY, lH } = geometria(), tY = 52, tH = 135;
   const p = prueba(c.pruebaId);
   const t1 = U(tituloPrueba(p)), t2 = U(c.serie);
   const tmax = bw - 150;
@@ -609,50 +613,91 @@ function svgCartel(c, opt = {}) {
   const tStart = tY + tH / 2 - (tLines.length - 1) * tfs * 0.6 + tfs * 0.35;
   const tituloSVG = tLines.map((t, i) => `<text x="${tx}" y="${tStart + i * tfs * 1.2}" font-size="${tfs}">${esc(t)}</text>`).join("");
 
-  // lista de canchas
-  let listaSVG;
-  if (cf.estilo !== "linea") listaSVG = escalonadoSVG(c, bx, bw, lY, lH);
-  else {
-  const max = bw - 100, padT = 50, padB = 40, avail = lH - padT - padB;
-  // 1° intento: letra lo más grande posible SIN partir renglones (mín. 28px)
-  // 2° intento: si no entra, se parte el club abajo (como en la tele)
-  const top = +cf.font || 40, filled = c.lanes.slice(0, cf.canchas).filter(l => l.p || l.c || cf.vacias).length;
-  let fs, lines;
-  for (fs = top; fs >= 28; fs--) { lines = lineasCarrera(c, fs, max); if (lines.length === filled && lines.length * fs * 1.45 <= avail) break }
-  if (fs < 28) for (fs = top; fs >= 18; fs--) { lines = lineasCarrera(c, fs, max); if (lines.length * fs * 1.45 <= avail) break }
-  const n = Math.max(lines.length, 1);
-  const lh = Math.min(fs * 2.1, avail / n);
-  const y0 = lY + padT + fs * 0.8;
-  listaSVG = lines.map((t, i) => `<text x="${bx + 50}" y="${y0 + i * lh}" font-size="${fs}">${esc(t)}</text>`).join("");
-  }
+  // lista de canchas (si no entra, se desplaza hacia arriba como un video)
+  const L = listaDe(c, bx, bw, lY, lH);
+  const lx = bx - 22, ly = lY - 5, lr = 78;
+  const logo = cf.logo ? `<circle cx="${lx}" cy="${ly}" r="${lr + 8}" fill="#fff" stroke="${esc(cf.c2)}" stroke-width="6"/>
+     <clipPath id="clogo"><circle cx="${lx}" cy="${ly}" r="${lr}"/></clipPath>
+     <image href="${cf.logo}" x="${lx - lr}" y="${ly - lr}" width="${lr * 2}" height="${lr * 2}" clip-path="url(#clogo)" preserveAspectRatio="xMidYMid meet"/>` : "";
+  const abre = (h, extra = "") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${h}" width="${W}" height="${h}" font-family="${FONT}" font-weight="bold"${extra}>`;
+  if (opt.parte === "lista") return `${abre(H + L.D)}<g fill="${esc(cf.texto)}">${L.svg}</g></svg>`;
+  if (opt.parte === "logo") return `${abre(H)}${logo}</svg>`;
 
   const ondas = `<g clip-path="url(#cb)" opacity=".55">
      <path d="M${bx} ${lY + lH * .42} C ${bx + bw * .3} ${lY + lH * .30}, ${bx + bw * .6} ${lY + lH * .55}, ${bx + bw} ${lY + lH * .40} L ${bx + bw} ${lY + lH * .50} C ${bx + bw * .6} ${lY + lH * .66}, ${bx + bw * .3} ${lY + lH * .40}, ${bx} ${lY + lH * .52} Z" fill="#fff" opacity=".7"/>
      <path d="M${bx} ${lY + lH * .70} C ${bx + bw * .35} ${lY + lH * .60}, ${bx + bw * .65} ${lY + lH * .82}, ${bx + bw} ${lY + lH * .66} L ${bx + bw} ${lY + lH * .72} C ${bx + bw * .65} ${lY + lH * .88}, ${bx + bw * .35} ${lY + lH * .66}, ${bx} ${lY + lH * .78} Z" fill="#fff" opacity=".45"/>
      <path d="M${bx} ${tY + tH * .55} C ${bx + bw * .3} ${tY + tH * .95}, ${bx + bw * .6} ${tY + tH * .45}, ${bx + bw} ${tY + tH * .85} L ${bx + bw} ${tY + tH} L ${bx} ${tY + tH} Z" fill="#fff" opacity=".35"/>
    </g>`;
-  const lx = bx - 22, ly = lY - 5, lr = 78;
-  const logo = cf.logo ? `<circle cx="${lx}" cy="${ly}" r="${lr + 8}" fill="#fff" stroke="${esc(cf.c2)}" stroke-width="6"/>
-     <clipPath id="clogo"><circle cx="${lx}" cy="${ly}" r="${lr}"/></clipPath>
-     <image href="${cf.logo}" x="${lx - lr}" y="${ly - lr}" width="${lr * 2}" height="${lr * 2}" clip-path="url(#clogo)" preserveAspectRatio="xMidYMid meet"/>` : "";
+  let lista = "";
+  if (opt.parte !== "base") {
+    let anim = "";
+    if (L.D > 0 && !opt.estatico) {
+      const T = tiempos(L.D), k = x => (x / T.dur).toFixed(4);
+      anim = `<animateTransform attributeName="transform" type="translate" dur="${T.dur}s" repeatCount="indefinite" calcMode="linear"
+        keyTimes="0;${k(T.p1)};${k(T.p1 + T.mov)};${k(T.p1 + T.mov + T.p2)};1" values="0 0;0 0;0 ${-L.D};0 ${-L.D};0 0"/>`;
+    }
+    lista = `<clipPath id="clist"><rect x="${bx + 3}" y="${lY + 3}" width="${bw - 6}" height="${lH - 6}" rx="46"/></clipPath>
+      <g clip-path="url(#clist)"><g fill="${esc(cf.texto)}">${anim}${L.svg}</g></g>`;
+  }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="${FONT}" font-weight="bold">${defs}
+  return `${abre(H)}${defs}
   <clipPath id="cb"><rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="34"/><rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="48"/></clipPath>
   ${bg}
   <rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="34" fill="url(#gtit)" stroke="${esc(cf.c2)}" stroke-width="4"/>
   <rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="48" fill="url(#gbox)" stroke="${esc(cf.c2)}" stroke-width="4"/>
   ${ondas}
-  <g fill="${esc(cf.texto)}">${tituloSVG}${listaSVG}</g>
-  ${logo}
+  <g fill="${esc(cf.texto)}">${tituloSVG}</g>
+  ${lista}
+  ${opt.parte === "base" ? "" : logo}
 </svg>`;
 }
 
+const MAX_CANCHAS = 60;
+function geometria() {
+  const bw = +S.cfg.ancho || 1240;
+  return { bw, bx: (W - bw) / 2 + (+S.cfg.offset || 0), lY: 205, lH: H - 205 - 45 };
+}
+// Tiempos del desplazamiento: pausa arriba, sube, pausa abajo, vuelve
+function tiempos(D) {
+  const vel = Math.max(10, +S.cfg.vel || 50), pausa = Math.max(0, +S.cfg.pausa || 3);
+  const t = { p1: pausa, mov: D / vel, p2: pausa, back: 1.2 };
+  t.dur = +(t.p1 + t.mov + t.p2 + t.back).toFixed(2);
+  return t;
+}
+function offsetEn(t, D) {
+  const T = tiempos(D); t = t % T.dur;
+  if (t < T.p1) return 0;
+  if (t < T.p1 + T.mov) return (t - T.p1) / T.mov * D;
+  if (t < T.p1 + T.mov + T.p2) return D;
+  return D * (1 - (t - T.p1 - T.mov - T.p2) / T.back);
+}
+function infoLista(c) { if (!c) return { D: 0 }; const g = geometria(); return listaDe(c, g.bx, g.bw, g.lY, g.lH) }
+
+function listaDe(c, bx, bw, lY, lH) {
+  const cf = S.cfg, vis = Math.max(3, +cf.visibles || 10);
+  if (cf.estilo !== "linea") return escalonadoSVG(c, bx, bw, lY, lH, vis);
+  const max = bw - 100, padT = 50, padB = 40, avail = lH - padT - padB;
+  const top = +cf.font || 40, filled = c.lanes.slice(0, cf.canchas).filter(l => l.p || l.c || cf.vacias).length;
+  let fs, lines, lh, D = 0;
+  if (filled > vis) {
+    lh = avail / vis; fs = Math.min(top, Math.floor(lh / 1.45));
+    lines = lineasCarrera(c, fs, max); D = Math.max(0, lines.length * lh - avail);
+  } else {
+    // 1° intento: letra lo más grande posible SIN partir renglones (mín. 28px); 2°: se parte el club abajo
+    for (fs = top; fs >= 28; fs--) { lines = lineasCarrera(c, fs, max); if (lines.length === filled && lines.length * fs * 1.45 <= avail) break }
+    if (fs < 28) for (fs = top; fs >= 18; fs--) { lines = lineasCarrera(c, fs, max); if (lines.length * fs * 1.45 <= avail) break }
+    lh = Math.min(fs * 2.1, avail / Math.max(lines.length, 1));
+  }
+  const y0 = lY + padT + fs * 0.8;
+  return { D, n: filled, svg: lines.map((t, i) => `<text x="${bx + 50}" y="${y0 + i * lh}" font-size="${fs}">${esc(t)}</text>`).join("") };
+}
+
 // Cada cancha en un bloque: número (recuadro) · competidor(es) · institución, de arriba hacia abajo
-function escalonadoSVG(c, bx, bw, lY, lH) {
+function escalonadoSVG(c, bx, bw, lY, lH, vis) {
   const cf = S.cfg, padT = 34, padB = 30, avail = lH - padT - padB;
   const lanes = c.lanes.slice(0, cf.canchas).map((l, i) => ({ n: i + 1, p: U(l.p).trim(), c: U(l.c).trim() }))
     .filter(l => l.p || l.c || cf.vacias);
-  if (!lanes.length) return "";
+  if (!lanes.length) return { svg: "", D: 0, n: 0 };
   const top = Math.max(18, +cf.font || 40);
   const medir = (fs, apilar) => {
     const fc = Math.round(fs * .8), bw0 = fs * 1.75;
@@ -666,14 +711,22 @@ function escalonadoSVG(c, bx, bw, lY, lH) {
     const anchoOk = blocks.every(b => b.comps.every(t => ancho(t, fs) <= maxW) && ancho(b.c, fc) <= maxW);
     return { fs, fc, bw0, blocks, total, maxW, anchoOk };
   };
-  let L = null;
-  for (const apilar of [true, false]) {
-    for (let fs = top; fs >= (apilar ? 28 : 18); fs--) { const m = medir(fs, apilar); if (m.total <= avail && m.anchoOk) { L = m; break } }
-    if (L) break;
+  let L = null, extra;
+  const desplaza = lanes.length > vis;
+  if (desplaza) {
+    // se ven "vis" canchas a la vez; el resto sube después
+    for (let fs = top; fs >= 18; fs--) { const m = medir(fs, false); if (m.total / lanes.length * vis <= avail && m.anchoOk) { L = m; break } }
+    if (!L) for (let fs = top; fs >= 16; fs--) { L = medir(fs, false); if (L.total / lanes.length * vis <= avail) break }
+    extra = Math.max(0, (avail - L.total / lanes.length * vis) / vis);
+  } else {
+    for (const apilar of [true, false]) {
+      for (let fs = top; fs >= (apilar ? 28 : 18); fs--) { const m = medir(fs, apilar); if (m.total <= avail && m.anchoOk) { L = m; break } }
+      if (L) break;
+    }
+    if (!L) for (let fs = top; fs >= 16; fs--) { L = medir(fs, false); if (L.total <= avail) break }
+    extra = Math.min(L.fs * .9, Math.max(0, (avail - L.total) / L.blocks.length));
   }
-  if (!L) for (let fs = top; fs >= 16; fs--) { L = medir(fs, false); if (L.total <= avail) break }
   const { fs, fc, bw0, blocks, maxW } = L;
-  const extra = Math.min(fs * .9, Math.max(0, (avail - L.total) / blocks.length));
   let y = lY + padT, out = "";
   const xNum = bx + 34, xTxt = xNum + bw0 + 22;
   const ajustar = (t, size) => ancho(t, size) > maxW ? ` textLength="${maxW}" lengthAdjust="spacingAndGlyphs"` : "";
@@ -683,27 +736,63 @@ function escalonadoSVG(c, bx, bw, lY, lH) {
     let ty = cy - contenido / 2;
     const bh = Math.min(h - 8, fs * 1.55);
     out += `<rect x="${xNum}" y="${cy - bh / 2}" width="${bw0}" height="${bh}" rx="${bh * .22}" fill="${esc(cf.cNum)}"/>
-      <text x="${xNum + bw0 / 2}" y="${cy + fs * .36}" font-size="${fs * 1.05}" text-anchor="middle" fill="#fff">${b.n}</text>`;
+      <text x="${xNum + bw0 / 2}" y="${cy + fs * .36}" font-size="${fs * (b.n > 9 ? .9 : 1.05)}" text-anchor="middle" fill="#fff">${b.n}</text>`;
     b.comps.forEach(t => { ty += fs * 1.0; out += `<text x="${xTxt}" y="${ty}" font-size="${fs}" fill="${esc(cf.texto)}"${ajustar(t, fs)}>${esc(t)}</text>`; ty += fs * .12 });
     if (b.c) { ty += fc * 1.08; out += `<text x="${xTxt}" y="${ty}" font-size="${fc}" fill="${esc(cf.cClub)}"${ajustar(b.c, fc)}>${esc(b.c)}</text>` }
     if (!b.comps.length && !b.c) out += `<text x="${xTxt}" y="${cy + fs * .36}" font-size="${fs}" fill="${esc(cf.texto)}" opacity=".35">—</text>`;
     y += h;
     if (i < blocks.length - 1) out += `<line x1="${xNum}" x2="${bx + bw - 34}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".75" stroke-width="2"/>`;
   });
-  return out;
+  const D = desplaza ? Math.max(0, Math.ceil(y - lY - padT - avail)) : 0;
+  return { svg: out, D, n: lanes.length };
 }
 
-function pngDe(c) {
+function imagenSVG(svg) {
   return new Promise((ok, err) => {
-    const img = new Image();
-    const url = URL.createObjectURL(new Blob([svgCartel(c)], { type: "image/svg+xml" }));
-    img.onload = () => {
-      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-      cv.getContext("2d").drawImage(img, 0, 0, W, H); URL.revokeObjectURL(url);
-      cv.toBlob(ok, "image/png");
-    };
-    img.onerror = err; img.src = url;
+    const img = new Image(), url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    img.onload = () => { URL.revokeObjectURL(url); ok(img) }; img.onerror = err; img.src = url;
   });
+}
+async function pngDe(c) {
+  const img = await imagenSVG(svgCartel(c, { estatico: true }));
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  cv.getContext("2d").drawImage(img, 0, 0, W, H);
+  return new Promise(ok => cv.toBlob(ok, "image/png"));
+}
+// Graba el cartel con la lista subiendo (tiempo real) y devuelve el video
+async function videoDe(c, avance) {
+  const info = infoLista(c), D = info.D, T = tiempos(D);
+  const durGrab = D > 0 ? T.p1 + T.mov + T.p2 : 6;
+  const [base, lista, logo] = await Promise.all([
+    imagenSVG(svgCartel(c, { parte: "base" })), imagenSVG(svgCartel(c, { parte: "lista" })), imagenSVG(svgCartel(c, { parte: "logo" }))]);
+  const tipo = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].find(t => window.MediaRecorder?.isTypeSupported?.(t));
+  if (!tipo) throw new Error("Este navegador no puede grabar video. Usá Chrome o Edge.");
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d"), g = geometria();
+  const pintar = off => {
+    ctx.drawImage(base, 0, 0, W, H);
+    ctx.save(); ctx.beginPath(); ctx.roundRect(g.bx + 3, g.lY + 3, g.bw - 6, g.lH - 6, 46); ctx.clip();
+    ctx.drawImage(lista, 0, -off, W, H + D); ctx.restore();
+    ctx.drawImage(logo, 0, 0, W, H);
+  };
+  pintar(0);
+  const rec = new MediaRecorder(cv.captureStream(30), { mimeType: tipo, videoBitsPerSecond: 8e6 }), partes = [];
+  rec.ondataavailable = e => e.data.size && partes.push(e.data);
+  const listo = new Promise(r => rec.onstop = r);
+  rec.start(500);
+  const t0 = performance.now();
+  await new Promise(fin => {
+    const paso = () => {
+      const t = (performance.now() - t0) / 1000;
+      pintar(D > 0 ? offsetEn(Math.min(t, durGrab), D) : 0);
+      avance?.(Math.min(1, t / durGrab));
+      if (t >= durGrab) return fin();
+      requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  });
+  rec.stop(); await listo;
+  return { blob: new Blob(partes, { type: tipo.split(";")[0] }), ext: tipo.includes("mp4") ? "mp4" : "webm" };
 }
 function nombreArchivo(c) {
   const p = prueba(c.pruebaId);
@@ -764,6 +853,15 @@ function iniciarEditor() {
   $("#btnDuplicar").onclick = duplicar;
   $("#btnLimpiar").onclick = () => { const c = carrera(S.sel); if (c && confirm("¿Vaciar todas las canchas de esta carrera?")) { c.lanes = lanesVacias(S.cfg.canchas); c.texto = null; pintarTodo() } };
   $("#btnBorrar").onclick = borrarCarrera;
+  $("#btnVideo").onclick = async () => {
+    const c = carrera(S.sel); if (!c) return;
+    const b = $("#btnVideo"); b.disabled = true;
+    try {
+      const v = await videoDe(c, x => b.textContent = `🎬 Grabando… ${Math.round(x * 100)}%`);
+      await descargar(nombreArchivo(c).replace(/\.png$/, "." + v.ext), v.blob);
+    } catch (e) { toast(e.message || "No se pudo grabar el video") }
+    b.disabled = false; b.textContent = "🎬 Descargar video con la lista subiendo";
+  };
   $("#btnPNG").onclick = $("#btnPNG2").onclick = async () => { const c = carrera(S.sel); if (!c) return toast("Primero cargá una carrera"); descargar(nombreArchivo(c), await pngDe(c)) };
   $("#datos").oninput = () => {
     const c = carrera(S.sel); if (!c) return;
@@ -800,10 +898,10 @@ function iniciarEditor() {
   };
 
   // config
-  const cfMap = { cfEstilo: "estilo", cfNum: "cNum", cfClub: "cClub", cfCanchas: "canchas", cfFondo: "fondo", cfColorFondo: "colorFondo", cfC1: "c1", cfC2: "c2", cfTexto: "texto", cfAncho: "ancho", cfOffset: "offset", cfFont: "font", cfSep: "sep", cfSM: "sM", cfSF: "sF", cfSX: "sX", cfClubes: "clubes" };
+  const cfMap = { cfVisibles: "visibles", cfVel: "vel", cfPausa: "pausa", cfEstilo: "estilo", cfNum: "cNum", cfClub: "cClub", cfCanchas: "canchas", cfFondo: "fondo", cfColorFondo: "colorFondo", cfC1: "c1", cfC2: "c2", cfTexto: "texto", cfAncho: "ancho", cfOffset: "offset", cfFont: "font", cfSep: "sep", cfSM: "sM", cfSF: "sF", cfSX: "sX", cfClubes: "clubes" };
   for (const [id, k] of Object.entries(cfMap)) $("#" + id).oninput = e => {
-    let v = e.target.value; if (["canchas", "ancho", "offset", "font"].includes(k)) v = +v || 0;
-    if (k === "canchas") v = Math.min(12, Math.max(1, v));
+    let v = e.target.value; if (["canchas", "ancho", "offset", "font", "visibles", "vel", "pausa"].includes(k)) v = +v || 0;
+    if (k === "canchas") v = Math.min(MAX_CANCHAS, Math.max(1, v));
     S.cfg[k] = v;
     if (k === "fondo" && v === "chroma" && S.cfg.colorFondo === CFG_BASE.colorFondo) { S.cfg.colorFondo = "#00b140"; $("#cfColorFondo").value = "#00b140" }
     if (k === "canchas") { S.carreras.forEach(ajustarLanes); pintarFilas() }
@@ -927,6 +1025,10 @@ function pintarLista() {
 
 function pintarPreview() {
   const c = carrera(S.sel);
+  const inf = infoLista(c);
+  $("#btnVideo").hidden = !(inf.D > 0);
+  $("#scrollInfo").hidden = !(inf.D > 0);
+  if (inf.D > 0) { const T = tiempos(inf.D); $("#scrollInfo").innerHTML = `Hay <b>${inf.n} canchas</b> y se ven ${S.cfg.visibles} a la vez: en la pantalla la lista <b>sube sola</b> y vuelve a empezar (cada vuelta dura ${Math.round(T.dur)} s). La imagen PNG muestra el comienzo de la lista.` }
   $("#preview").innerHTML = svgCartel(c);
   if ($("#v-config").classList.contains("on")) $("#preview2").innerHTML = svgCartel(c || ordenadas()[0] || ejemplo());
 }
@@ -1043,7 +1145,7 @@ function parseEscalonado(lineas, conHeaders) {
   for (let raw of lineas) {
     const t = raw.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim(); if (!t) continue;
     const m = /^(\d{1,2})\s*(?:[°º.)\-:]\s*)?(.*)$/.exec(t);
-    const num = m && +m[1] >= 1 && +m[1] <= 12 && (!m[2] || /^\p{L}/u.test(m[2])) ? +m[1] : null;
+    const num = m && +m[1] >= 1 && +m[1] <= MAX_CANCHAS && (!m[2] || /^\p{L}/u.test(m[2])) ? +m[1] : null;
     if (!num && conHeaders && esEncabezado(t)) { cerrar(); ev.push({ h: t }); continue }
     if (num == null && !cur && esEncabezado(t)) continue;           // título suelto: se ignora
     const resto = num != null ? m[2] : t;
@@ -1061,7 +1163,7 @@ function parseEscalonado(lineas, conHeaders) {
 function aplicarTexto(c) {
   const ev = parseEscalonado(c.texto.split("\n"), false).filter(e => !e.h);
   const maxN = Math.max(0, ...ev.map(e => e.n));
-  if (maxN > S.cfg.canchas && maxN <= 12) { S.cfg.canchas = maxN; S.carreras.forEach(ajustarLanes); pintarFilas() }
+  if (maxN > S.cfg.canchas && maxN <= MAX_CANCHAS) { S.cfg.canchas = maxN; S.carreras.forEach(ajustarLanes); pintarFilas() }
   c.lanes = lanesVacias(S.cfg.canchas);
   ev.forEach(e => { if (e.n <= S.cfg.canchas) c.lanes[e.n - 1] = { p: e.p, c: e.c } });
 }
@@ -1109,7 +1211,7 @@ const ROLES = { cancha: "Cancha", palista: "Palista", club: "Club", prueba: "Pru
 const G = { rows: [], roles: [], header: false, manual: false, groups: [] };
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/["“”'´`]/g, "").replace(/\s+/g, " ").trim();
 const RX_SERIE = /\b(SEMI\s*FINAL|SEMIFINAL|SEMI|FINAL|SERIE|HEAT|CONTRARRELOJ|REPECHAJE)\b\s*(?:N[°º]?\s*)?(\d{1,2}|[A-D]\b)?/;
-const enteroCancha = v => { const m = /^(\d{1,2})[°º.)]?$/.exec(String(v || "").trim()); return m && +m[1] >= 1 && +m[1] <= 12 ? +m[1] : null };
+const enteroCancha = v => { const m = /^(\d{1,2})[°º.)]?$/.exec(String(v || "").trim()); return m && +m[1] >= 1 && +m[1] <= 60 ? +m[1] : null };
 
 function tokens(s) {
   const out = new Set();
@@ -1380,6 +1482,7 @@ function pintarPruebas() {
 function pintarConfig() {
   const cf = S.cfg;
   const set = (id, v) => $("#" + id).value = v;
+  set("cfVisibles", cf.visibles); set("cfVel", cf.vel); set("cfPausa", cf.pausa);
   set("cfEstilo", cf.estilo); set("cfNum", cf.cNum); set("cfClub", cf.cClub);
   set("cfCanchas", cf.canchas); set("cfFondo", cf.fondo); set("cfColorFondo", cf.colorFondo); set("cfC1", cf.c1); set("cfC2", cf.c2);
   set("cfTexto", cf.texto); set("cfAncho", cf.ancho); set("cfOffset", cf.offset); set("cfFont", cf.font); set("cfSep", cf.sep);
