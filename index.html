@@ -10,6 +10,7 @@
   --acc:#2f9be0; --acc2:#1b6fa8; --ok:#2fb36d; --warn:#e0a52f; --bad:#d9534f;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--txt);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -80,6 +81,10 @@ h3{font-size:13px;margin:14px 0 6px;color:var(--muted);text-transform:uppercase;
 .sep .falta{color:var(--bad);font-size:12px}
 .ley{padding:0 5px;border-radius:4px;background:#0c131b}
 @media (max-width:1100px){.unico{grid-template-columns:1fr}}
+#gDriveLista{border:1px solid var(--line);border-radius:8px;max-height:300px;overflow:auto;margin-bottom:8px}
+#gDriveLista button{display:flex;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 12px;gap:10px;align-items:center;white-space:normal}
+#gDriveLista button:hover,#gDriveLista button:focus{background:var(--panel2)}
+#gDriveLista small{color:var(--muted);margin-left:auto;white-space:nowrap}
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:20;padding:16px}
 .dlg[hidden]{display:none}
 .dlgbox{background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:16px;max-width:520px;width:100%;display:flex;flex-direction:column;gap:12px}
@@ -145,6 +150,13 @@ body.pantalla.transp{background:transparent}
         <label class="grow">…o pegar el enlace de Google Drive / Google Sheets
           <input id="gLink" placeholder="https://docs.google.com/spreadsheets/d/…  o  https://drive.google.com/file/d/…"></label>
         <button id="gTraer" class="pri">Traer de Drive</button>
+      </div>
+      <div class="row" id="gDriveBox" hidden>
+        <button id="gMiDrive" class="ok">📂 Elegir de mi Google Drive</button>
+        <input id="gBuscar" class="grow" placeholder="Buscar por nombre (opcional)" style="max-width:320px">
+      </div>
+      <div id="gDriveLista" hidden></div>
+      <div class="row">
         <button id="gEjemplo">Ver un ejemplo</button>
         <button id="gPlantilla">⬇ Planilla modelo</button>
         <button id="gLimpiar">Limpiar</button>
@@ -169,7 +181,7 @@ body.pantalla.transp{background:transparent}
       </div>
       <div class="row help">
         <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="gReemplazar" checked style="width:auto"> Si la carrera ya existe, reemplazar sus canchas</label>
-        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="gRenum" checked style="width:auto"> Usar los números de prueba que trae la planilla</label>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="gRenum" checked style="width:auto"> Usar el número de carrera que trae la planilla</label>
       </div>
       <div id="gRes"></div>
       <div class="row" style="margin-top:10px">
@@ -189,6 +201,9 @@ body.pantalla.transp{background:transparent}
           </label>
           <label style="width:170px">Serie / Final
             <input id="inSerie" list="dlSeries" placeholder="Serie 1">
+          </label>
+          <label style="width:90px" title="Número de carrera del cronograma. Vacío = el número de la prueba">N° carrera
+            <input id="inNum" type="number" min="1" inputmode="numeric">
           </label>
         </div>
         <div class="unico">
@@ -593,15 +608,18 @@ const prueba = id => S.pruebas.find(p => p.id === id);
 const carrera = id => S.carreras.find(c => c.id === id);
 const U = s => S.cfg.may ? String(s || "").toLocaleUpperCase("es") : String(s || "");
 function sexoTxt(x) { return { M: S.cfg.sM, F: S.cfg.sF, X: S.cfg.sX }[x] || x || "" }
-function tituloPrueba(p) {
+// n: número de la carrera (del cronograma); si no tiene, el de la prueba
+function tituloPrueba(p, n) {
   if (!p) return "";
-  if (p.titulo) return `${p.num}- ${p.titulo}`;
-  return `${p.num}- ${[p.cat, sexoTxt(p.sexo), p.bote, p.dist].filter(Boolean).join(" ")}`;
+  const num = n ?? p.num;
+  if (p.titulo) return `${num}- ${p.titulo}`;
+  return `${num}- ${[p.cat, sexoTxt(p.sexo), p.bote, p.dist].filter(Boolean).join(" ")}`;
 }
+const numCarrera = c => { const p = prueba(c.pruebaId); return c.num ?? (p ? +p.num : 9999) };
+const tituloCarrera = c => tituloPrueba(prueba(c.pruebaId), c.num);
 function ordenadas() {
   return [...S.carreras].sort((a, b) => {
-    const pa = prueba(a.pruebaId), pb = prueba(b.pruebaId);
-    const d = (pa ? +pa.num : 9999) - (pb ? +pb.num : 9999);
+    const d = numCarrera(a) - numCarrera(b);
     if (d) return d;
     const r = s => /final/i.test(s || "") ? 2 : /semi/i.test(s || "") ? 1 : 0;
     return r(a.serie) - r(b.serie) || (a.serie || "").localeCompare(b.serie || "", "es", { numeric: true });
@@ -670,7 +688,7 @@ function svgCartel(c, opt = {}) {
 
   const { bw, bx, lY, lH } = geometria(), tY = 52, tH = 135;
   const p = prueba(c.pruebaId);
-  const t1 = U(tituloPrueba(p)), t2 = U(c.serie);
+  const t1 = U(tituloPrueba(p, c.num)), t2 = U(c.serie);
   const tmax = bw - 150;
   let tfs = 46; while (tfs > 24 && (ancho(t1, tfs) > tmax || ancho(t2, tfs) > tmax)) tfs--;
   const tx = bx + (cf.logo ? 115 : 50);
@@ -860,8 +878,7 @@ async function videoDe(c, avance) {
   return { blob: new Blob(partes, { type: tipo.split(";")[0] }), ext: tipo.includes("mp4") ? "mp4" : "webm" };
 }
 function nombreArchivo(c) {
-  const p = prueba(c.pruebaId);
-  return `${p ? String(p.num).padStart(3, "0") : "x"}-${(c.serie || "serie").replace(/[^\w]+/g, "_")}.png`;
+  return `${String(numCarrera(c)).padStart(3, "0")}-${(c.serie || "serie").replace(/[^\w]+/g, "_")}.png`;
 }
 
 /* ================= MODO PANTALLA ================= */
@@ -904,6 +921,7 @@ function iniciarEditor() {
   pintarFilas();
   $("#selPrueba").onchange = () => { const c = carrera(S.sel); if (!c) return; c.pruebaId = $("#selPrueba").value; cambio() };
   $("#inSerie").oninput = () => { const c = carrera(S.sel); if (!c) return; c.serie = $("#inSerie").value; cambio() };
+  $("#inNum").oninput = () => { const c = carrera(S.sel); if (!c) return; const v = parseInt($("#inNum").value); if (v > 0) c.num = v; else delete c.num; cambio() };
   $("#inSerie").addEventListener("keydown", e => { if (e.key === "Enter" && !e.ctrlKey) { e.preventDefault(); $("#datos").focus() } });
 
   // botones
@@ -1058,11 +1076,12 @@ function pintarEditor() {
   $("#editorCard").style.opacity = c ? 1 : .5;
   document.querySelectorAll("#editorCard input, #editorCard select").forEach(i => i.disabled = !c);
   $("#datos").disabled = !c;
-  if (!c) { document.querySelectorAll("#lanes input").forEach(i => i.value = ""); $("#inSerie").value = ""; $("#datos").value = ""; pintarSeparado(); return }
+  if (!c) { document.querySelectorAll("#lanes input").forEach(i => i.value = ""); $("#inSerie").value = ""; $("#inNum").value = ""; $("#datos").value = ""; pintarSeparado(); return }
   if (document.activeElement !== $("#datos")) $("#datos").value = c.texto ?? textoDe(c);
   pintarSeparado();
   ajustarLanes(c);
   $("#selPrueba").value = c.pruebaId; $("#inSerie").value = c.serie || "";
+  if (document.activeElement !== $("#inNum")) $("#inNum").value = c.num ?? ""; $("#inNum").placeholder = prueba(c.pruebaId)?.num ?? "";
   document.querySelectorAll("#lanes input").forEach(i => {
     const v = c.lanes[i.dataset.i][i.dataset.k]; if (i !== document.activeElement || i.value !== v) i.value = v;
   });
@@ -1073,12 +1092,12 @@ function pintarLista() {
   const l = ordenadas().filter(c => {
     if (!f) return true;
     const p = prueba(c.pruebaId);
-    return (tituloPrueba(p) + " " + c.serie + " " + c.lanes.map(x => x.p + " " + x.c).join(" ")).toLocaleLowerCase("es").includes(f);
+    return (tituloCarrera(c) + " " + c.serie + " " + c.lanes.map(x => x.p + " " + x.c).join(" ")).toLocaleLowerCase("es").includes(f);
   });
   $("#lista").innerHTML = l.length ? l.map(c => {
     const p = prueba(c.pruebaId); const n = c.lanes.filter(x => x.p || x.c).length;
     return `<div class="item ${c.id === S.sel ? "sel" : ""} ${c.id === S.aire ? "live" : ""}" data-id="${c.id}">
-      <div class="t"><b>${esc(tituloPrueba(p) || "(sin prueba)")}</b><small>${esc(c.serie || "—")}</small></div>
+      <div class="t"><b>${esc(tituloCarrera(c) || "(sin prueba)")}</b><small>${esc(c.serie || "—")}</small></div>
       <span class="n">${n} 🛶</span>
       <button class="sm" data-aire="${c.id}" title="Mandar al aire">▶</button></div>`;
   }).join("") : `<p class="help" style="padding:10px">${S.carreras.length ? "Nada coincide con la búsqueda." : "Todavía no hay carreras. Tocá <b>+ Serie</b> para empezar."}</p>`;
@@ -1105,7 +1124,7 @@ function pintarAire() {
   const c = carrera(S.aire), p = c && prueba(c.pruebaId);
   $("#liveBadge").classList.toggle("off", !c || S.oculto);
   $("#liveBadge").textContent = S.oculto ? "OCULTO" : "AL AIRE";
-  $("#liveTxt").textContent = c ? `${tituloPrueba(p)} · ${c.serie || ""}` : "nada";
+  $("#liveTxt").textContent = c ? `${tituloCarrera(c)} · ${c.serie || ""}` : "nada";
   $("#btnOcultar").textContent = S.oculto ? "Mostrar" : "Ocultar";
 }
 
@@ -1151,7 +1170,7 @@ function irACarga() { if (!$("#v-carga").classList.contains("on")) document.quer
 function focoPrimero() { irACarga(); setTimeout(() => $("#datos")?.focus(), 30) }
 function duplicar() {
   const c = carrera(S.sel); if (!c) return;
-  const d = crear(c.pruebaId, sigSerie(c.serie)); d.lanes = c.lanes.map(l => ({ ...l })); d.texto = c.texto; pintarTodo();
+  const d = crear(c.pruebaId, sigSerie(c.serie)); d.lanes = c.lanes.map(l => ({ ...l })); d.texto = c.texto; if (c.num != null) d.num = c.num; pintarTodo();
 }
 async function borrarCarrera() {
   const c = carrera(S.sel); if (!c || !await confirmar("¿Borrar esta carrera?")) return;
@@ -1269,7 +1288,7 @@ function plantilla() {
 }
 function exportarCSV() {
   let t = "Prueba;Serie;Cancha;Palistas;Club;Titulo\r\n";
-  ordenadas().forEach(c => { const p = prueba(c.pruebaId); c.lanes.forEach((l, i) => { if (l.p || l.c) t += [p?.num, c.serie, i + 1, l.p, l.c, tituloPrueba(p)].map(csvCampo).join(";") + "\r\n" }) });
+  ordenadas().forEach(c => { const p = prueba(c.pruebaId); c.lanes.forEach((l, i) => { if (l.p || l.c) t += [numCarrera(c), c.serie, i + 1, l.p, l.c, tituloCarrera(c)].map(csvCampo).join(";") + "\r\n" }) });
   descargar("canchas-cargadas.csv", "﻿" + t, "text/csv");
 }
 
@@ -1290,7 +1309,7 @@ function tokens(s) {
   const out = new Set();
   const sx = { M: [S.cfg.sM, "CABALLEROS", "VARONES", "HOMBRES", "MASCULINO", "MASCULINOS", "MASC", "M"], F: [S.cfg.sF, "DAMAS", "MUJERES", "FEMENINO", "FEMENINAS", "FEMENINO", "FEM", "F"], X: [S.cfg.sX, "MIXTO", "MIXTOS", "MIXTA", "X"] };
   sx.M.push("CAB", "CAB.", "VARON", "HOMBRE"); sx.F.push("DAM", "DAM.", "DAMA", "MUJER", "FEMENINA");
-  const txt = norm(s).replace(/\b(\d+)\s+(M|MTS\.?|METROS|MTRS)(?=\s|$)/g, "$1").replace(/\b([KCV])[\s-]([1-4])\b/g, "$1$2").replace(/\bPRE[\s-]+/g, "PRE").replace(/\bPARA\s+CANOTAJE/g, "PARACANOTAJE");
+  const txt = norm(s).replace(/([A-Z0-9])-(\d{3,5})\b/g, "$1 $2").replace(/\b(\d+)\s+(M|MTS\.?|METROS|MTRS)(?=\s|$)/g, "$1").replace(/\b([KCV])[\s-]([1-4])\b/g, "$1$2").replace(/\bPRE[\s-]+/g, "PRE").replace(/\bPARA\s+CANOTAJE/g, "PARACANOTAJE");
   for (let t of txt.split(/[\s,]+/)) {
     t = t.replace(/^(\d+)(M|MTS|MTS\.|METROS)$/, "$1"); if (!t || /^(MTS\.?|METROS|MTRS|-|–|DE|LOS|LAS)$/.test(t)) continue;
     if (/^\d[°º]$/.test(t)) continue;                                   // "1°", "2°"
@@ -1302,12 +1321,14 @@ function tokens(s) {
   return out;
 }
 function matchPrueba(cat) {
-  const h = tokens(cat); let best = null, sc = 0;
+  const h = tokens(cat); let best = null, sc = 0, empate = false;
   for (const p of S.pruebas) {
     const k = [...tokens(p.titulo || [p.cat, p.sexo ? "#" + p.sexo : "", p.bote, p.dist].join(" "))].filter(t => t !== "#");
-    if (k.length && k.every(t => h.has(t)) && (k.length > sc || (k.length === sc && best && Math.abs(h.size - k.length) < Math.abs(h.size - sc)))) { best = p; sc = k.length }
+    if (!k.length || !k.every(t => h.has(t))) continue;
+    if (k.length > sc) { best = p; sc = k.length; empate = false }
+    else if (k.length === sc && best) empate = true;   // ej. "JUNIOR + SENIOR" o "K1 + 430": carrera combinada
   }
-  return best;
+  return empate ? null : best;
 }
 function parseEncabezado(t) {
   let s = norm(t).replace(/^(PRUEBA|CARRERA|REGATA)\s*N?[°º]?\s*/, "");
@@ -1344,6 +1365,66 @@ function bytesATexto(buf) {
   if (!t.includes("\t")) { const l0 = t.split(/\r?\n/)[0] || ""; const d = l0.split(";").length >= l0.split(",").length ? ";" : ","; t = t.split(/\r?\n/).map(l => splitCSV(l, d).join("\t")).join("\n") }
   return t;
 }
+// ---- Google Drive con la conexión de Claude (solo dentro de claude.ai) ----
+const DRIVE = "Google Drive";
+let mcpDrive = null;
+const MIME_PLANILLA = ["application/vnd.google-apps.spreadsheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "text/csv", "application/vnd.oasis.opendocument.spreadsheet"];
+function textoErrorDrive(e) {
+  switch (e?.code) {
+    case "server_not_connected": case "selection_required": case "server_not_found":
+      return "Google Drive no está conectado a tu cuenta de Claude.\nAgregalo en claude.ai → Configuración → Conectores → Google Drive, y probá de nuevo.";
+    case "needs_reauth": return "La conexión con Google Drive venció.\nReconectala en claude.ai → Configuración → Conectores → Google Drive.";
+    case "not_in_manifest": case "approval_required": case "consent_required":
+      return "Para leer tu Drive, esta página necesita tu permiso.\nTocá el botón de nuevo y elegí \"Permitir\" cuando Claude lo pregunte.";
+    case "blocked_by_policy": return "Tu organización no permite usar Google Drive desde esta página.";
+    case "server_unavailable": case "rate_limited": return "Google Drive no responde en este momento. Esperá unos segundos y probá de nuevo.";
+    case "tool_error": return "Google Drive no pudo abrir ese archivo" + (e.message ? ":\n" + String(e.message).slice(0, 200) : ".");
+    default: return "No se pudo usar Google Drive (" + (e?.code || e?.message || "error") + ").";
+  }
+}
+function base64ABytes(b64) { const bin = atob(String(b64).replace(/\s/g, "")); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u }
+async function driveDescargar(id, mime) {
+  const pedir = exp => mcpDrive.callTool(DRIVE, "download_file_content", exp ? { fileId: id, exportMimeType: exp } : { fileId: id }, { cache: false });
+  let r;
+  if (mime === "application/vnd.google-apps.spreadsheet" || !mime) {
+    try { r = await pedir("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }   // todas las hojas
+    catch (e) { if (e?.code !== "tool_error") throw e; r = await pedir() }                          // solo la primera, como CSV
+  } else r = await pedir();
+  const pl = r.payload || {};
+  if (!pl.content) throw { code: "tool_error", message: "el archivo vino vacío" };
+  return bytesATexto(base64ABytes(pl.content).buffer);
+}
+async function driveCargar(id, mime, nombre) {
+  try {
+    toast("Abriendo " + (nombre || "planilla") + "…", 4000);
+    const txt = await driveDescargar(id, mime);
+    $("#gDriveLista").hidden = true;
+    $("#gTxt").value = txt; G.manual = false; G.autoCargar = true; gAnalizar();
+  } catch (e) { aviso(e?.message === "privado" ? "Ese archivo no se pudo leer como planilla." : textoErrorDrive(e)) }
+}
+async function driveListar() {
+  const b = $("#gMiDrive"), lista = $("#gDriveLista");
+  b.disabled = true; b.textContent = "Buscando planillas…";
+  try {
+    const busc = $("#gBuscar").value.trim().replace(/'/g, "\\'");
+    const q = "(" + MIME_PLANILLA.map(m => `mimeType = '${m}'`).join(" or ") + ") and trashed = false" + (busc ? ` and title contains '${busc}'` : "");
+    const r = await mcpDrive.callTool(DRIVE, "search_files", { query: q, pageSize: 30, excludeContentSnippets: true, orderBy: "modifiedTime desc" }, { cache: false });
+    const files = (r.payload && r.payload.files) || [];
+    lista.hidden = false;
+    lista.innerHTML = files.length ? files.map((f, i) => `<button data-i="${i}">📊 <span>${esc(f.title || "(sin nombre)")}</span><small>${esc((f.modifiedTime || "").slice(0, 10).split("-").reverse().join("/"))}</small></button>`).join("")
+      : `<p class="help" style="padding:10px">No encontré planillas${busc ? " con ese nombre" : ""} en tu Drive.</p>`;
+    lista.querySelectorAll("button").forEach(x => x.onclick = () => { const f = files[x.dataset.i]; driveCargar(f.id, f.mimeType, f.title) });
+  } catch (e) { aviso(textoErrorDrive(e)) }
+  b.disabled = false; b.textContent = "📂 Elegir de mi Google Drive";
+}
+// Se activa solo si la página corre dentro de claude.ai con la conexión de Drive disponible
+(async () => {
+  try {
+    const m = await window.claude?.use?.("mcp"); if (!m) return;
+    mcpDrive = m; const box = document.getElementById("gDriveBox"); if (box) box.hidden = false;
+  } catch (e) { }
+})();
+
 // Trae una planilla de Google Drive / Google Sheets (tiene que estar compartida con "Cualquier persona con el enlace")
 async function gDrive() {
   const url = $("#gLink").value.trim(); if (!url) return toast("Pegá el enlace de Drive");
@@ -1354,6 +1435,7 @@ async function gDrive() {
     `https://docs.google.com/spreadsheets/d/${hoja[1]}/gviz/tq?tqx=out:csv${gid ? "&gid=" + gid : ""}&headers=0`];
   else if (arch) urls = [`https://drive.google.com/uc?export=download&id=${arch[1]}`];
   else return aviso("Ese enlace no parece de Google Drive ni de Google Sheets.");
+  if (mcpDrive) return driveCargar((hoja || arch)[1], hoja ? "application/vnd.google-apps.spreadsheet" : "", "la planilla");
   const b = $("#gTraer"); b.disabled = true; b.textContent = "Trayendo…";
   let error = "";
   for (const u of urls) {
@@ -1401,14 +1483,19 @@ function gAnalizar() {
   G.autoCargar = false;
 }
 
-const KW_COLS = [["cancha", /^(CANCHA|CANCHAS|CARRIL|ANDARIVEL|CALLE|LANE|N|NRO|NO|#)\.?°?$/], ["serie", /^(SERIE|SERIES|HEAT|FASE|RONDA)$/],
-  ["categoria", /^CATEGOR/], ["sexo", /^(SEXO|GENERO|RAMA)$/], ["bote", /^(BOTE|BOTES|EMBARCACION|EMBARC\.?|BARCO|TIPO|MODALIDAD|KAYAK)$/], ["distancia", /^(DISTANCIA|DIST\.?|METROS|MTS\.?|MTRS)$/],
+const KW_COLS = [["ignorar", /^(HORA|HORARIO|CLASIF|CLASIFICACION|TIEMPO|TIEMPOS|POS|POSICION|PUESTO|LUGAR|OBS|OBSERVACIONES|DORSAL)\.?$/],
+  ["cancha", /^(CANCHA|CANCHAS|CARRIL|ANDARIVEL|AND|CALLE|LANE|N|NRO|NO|#)\.?°?( ?\/ ?N[°ºO]?\.?)?$/], ["serie", /^(SERIE|SERIES|HEAT|FASE|RONDA|ETAPA|INSTANCIA)$/],
+  ["categoria", /^CATEGOR/], ["sexo", /^(SEXO|GENERO|RAMA)\b/], ["bote", /^(BOTE|BOTES|EMBARCACION|EMBARC\.?|BARCO|TIPO|MODALIDAD|KAYAK)$/], ["distancia", /^(DISTANCIA|DIST\.?|METROS|MTS\.?|MTRS)$/],
   ["palista", /PALIST|NOMBRE|APELLIDO|TRIPUL|DEPORTISTA|ATLETA|COMPETIDOR|INTEGRANTE/], ["club", /CLUB|INSTITUC|ENTIDAD|EQUIPO|ESCUELA|DELEGAC/], ["prueba", /PRUEBA|CARRERA|REGATA|EVENTO/]];
 // Si un renglón es de títulos de columna ("Cancha | Nombre | Club") devuelve el rol de cada celda
 function rolesTitulo(r) {
-  return (r || []).map(c => { const t = norm(c).replace(/[°º]/g, "").replace(/\s*\d+$/, ""); if (!t || t.length > 30) return null; const k = KW_COLS.find(([, rx]) => rx.test(t)); return k ? k[0] : null });
+  const out = (r || []).map(c => { const t = norm(c).replace(/[°º]/g, "").replace(/\s*\d+$/, ""); if (!t || t.length > 30) return null; const k = KW_COLS.find(([, rx]) => rx.test(t)); return k ? k[0] : null });
+  // "N°" + "AND. / N°": el N° suelto es el número de carrera
+  if (out.filter(x => x === "cancha").length > 1)
+    out.forEach((x, i) => { if (x === "cancha" && /^(N|NRO|NO|#)\.?$/.test(norm(r[i]).replace(/[°º]/g, ""))) out[i] = "prueba" });
+  return out;
 }
-function esFilaTitulos(r) { return rolesTitulo(r).filter(Boolean).length >= 2 }
+function esFilaTitulos(r) { return rolesTitulo(r).filter(x => x && x !== "ignorar").length >= 2 }
 function gDetectar() {
   const R = G.rows, n = R[0]?.length || 0;
   G.header = false; G.roles = Array(n).fill("ignorar");
@@ -1416,7 +1503,7 @@ function gDetectar() {
   const KW = KW_COLS;
   for (let i = 0; i < Math.min(6, R.length); i++) {
     const h = rolesTitulo(R[i]);
-    if (h.filter(Boolean).length >= 2) { G.header = true; G.roles = h.map(x => x || "ignorar"); return }
+    if (h.filter(x => x && x !== "ignorar").length >= 2) { G.header = true; G.headerIdx = i; G.roles = h.map(x => x || "ignorar"); return }
   }
   const datos = R.filter(r => r.filter(Boolean).length >= 2);
   const st = [...Array(n).keys()].map(i => {
@@ -1454,6 +1541,13 @@ function gConstruir() {
     }
     return groups.get(key);
   };
+  // cuántos palistas lleva el bote de la carrera actual
+  const capGrupo = () => {
+    const gA = grupo(), pA = prueba(gA.sel || $("#gPrueba").value);
+    return capacidad(pA ? (pA.bote || pA.titulo || "") : (gA.ref?.cat || "")) ?? (gA.ref ? capacidad(gA.ref.cat) : null);
+  };
+  // "SOLARI SANTIAGO - USSOMOREL IVO" en un K2 → "SOLARI SANTIAGO/USSOMOREL IVO"
+  const tripulacion = (pals, cap) => pals.map(x => cap > 1 ? x.split(/\s*[-–]\s*|\s*\/\s*/).map(y => y.trim()).filter(Boolean).join("/") : x.trim()).join("/");
   const lane = (n, p, c) => {
     g = grupo(); if (!n) n = g.auto; g.auto = n + 1;
     last = g.lanes[n] = { p: p || "", c: c || "" };
@@ -1468,13 +1562,16 @@ function gConstruir() {
   }
   G.rows.forEach((r, idx) => {
     if (G.header && esFilaTitulos(r)) return;
+    // lo que está arriba de los títulos ("CLASIFICACIÓN - SÁBADO") se ignora, salvo que sea una categoría (nombre de hoja)
+    if (G.header && idx < G.headerIdx && !esEncabezado(r.filter(Boolean).join(" "))) return;
     const by = k => r.filter((_, i) => G.roles[i] === k && r[i]);
     const cancha = enteroCancha(by("cancha")[0]);
     const pals = by("palista"), clubs = by("club"), texto = by("texto").join(" "), se = by("serie")[0];
-    const pr = [by("prueba")[0], by("categoria")[0], by("sexo")[0], by("bote")[0], by("distancia")[0]].filter(Boolean).join(" ");
+    // la prueba se arma con las columnas en el orden de la planilla (N°, categoría, bote, rama…)
+    const pr = r.filter((x, i) => x && ["prueba", "categoria", "sexo", "bote", "distancia"].includes(G.roles[i])).join(" ");
     if (pr) { const h = parseEncabezado(pr); if (!ctx.ref || ctx.ref.num !== h.num || ctx.ref.cat !== h.cat) { ctx.ref = { num: h.num, cat: h.cat }; last = null; if (!se) ctx.serie = h.serie || null } }
-    if (se) ctx.serie = parseEncabezado(se).serie || se;
-    if (cancha && (pals.length || clubs.length)) { lane(cancha, pals.join("/"), clubs.join(" - ")); return }
+    if (se) ctx.serie = G.header ? se : (parseEncabezado(se).serie || se);
+    if (cancha && (pals.length || clubs.length)) { lane(cancha, tripulacion(pals, capGrupo()), clubs.join(" - ")); return }
     const llenas = r.filter(Boolean), t = llenas.join(" ");
     if (llenas.length <= 2 && esEncabezado(t)) {
       const h = parseEncabezado(t);
@@ -1484,8 +1581,7 @@ function gConstruir() {
     if (texto || (!cancha && llenas.length === 1 && !pals.length && !clubs.length)) {
       const pl = parseLinea(texto || t); if (pl) { if (!pl.n && last && !pl.c && !/\d/.test(pl.p)) { last.p += "/" + pl.p; return } lane(pl.n, pl.p, pl.c) } return;
     }
-    const gAct = grupo(), pAct = prueba(gAct.sel || $("#gPrueba").value);
-    const cap = capacidad(pAct ? (pAct.bote || pAct.titulo || "") : (gAct.ref?.cat || "")) ?? (gAct.ref ? capacidad(gAct.ref.cat) : null);
+    const cap = capGrupo();
     const lleno = last && cap != null && last.p.split("/").filter(Boolean).length >= cap;
     const otroClub = clubs.length && last?.c && !clubs.some(c => norm(c) === norm(last.c));
     if (!cancha && last && (pals.length || clubs.length) && !lleno && !(cap == null && otroClub) && !(cap === 1)) {   // renglón de abajo: segundo palista del mismo bote
@@ -1493,8 +1589,7 @@ function gConstruir() {
       clubs.forEach(c => { if (!last.c) last.c = c; else if (norm(last.c) !== norm(c)) last.c += " - " + c });
       return;
     }
-    if (cancha) lane(cancha, pals.join("/"), clubs.join(" - "));
-    else if (pals.length || clubs.length) lane(null, pals.join("/"), clubs.join(" - "));
+    if (pals.length || clubs.length) lane(cancha, tripulacion(pals, cap), clubs.join(" - "));
   });
   G.groups = [...groups.values()].filter(x => Object.keys(x.lanes).length);
 }
@@ -1518,7 +1613,8 @@ function gPintar() {
   $("#gRes").innerHTML = G.groups.map((g, k) => {
     const ns = Object.keys(g.lanes).map(Number).sort((a, b) => a - b); total += ns.length;
     const pid = g.sel || $("#gPrueba").value, serie = g.ref ? g.serie : (g.serie || $("#gSerie").value);
-    const existe = pid !== "__nueva" && S.carreras.some(c => c.pruebaId === pid && norm(c.serie) === norm(serie));
+    const nG = $("#gRenum").checked && g.ref?.num != null ? g.ref.num : null;
+    const existe = pid !== "__nueva" && S.carreras.some(c => c.pruebaId === pid && norm(c.serie) === norm(serie) && (nG == null || c.num == null || c.num === nG));
     return `<div class="card" style="background:var(--panel2);margin-bottom:8px" data-k="${k}">
       <div class="row"><label class="grow">Prueba ${selP(g)}</label>
       <label style="width:170px">Serie <input data-g="serie" list="dlSeries" value="${esc(g.ref ? g.serie : g.serie)}" placeholder="${esc(g.ref ? "" : $("#gSerie").value)}"></label>
@@ -1534,8 +1630,7 @@ function gPintar() {
 }
 
 function renumTxt(g, pid) {
-  const p = prueba(pid);
-  return $("#gRenum").checked && p && g.ref && g.ref.num != null && +p.num !== g.ref.num ? ` · pasa a ser la <b>N° ${g.ref.num}</b>` : "";
+  return $("#gRenum").checked && g.ref && g.ref.num != null ? ` · carrera <b>N° ${g.ref.num}</b>` : "";
 }
 function gCargar() {
   if (!G.groups.length) return toast("No hay nada para cargar");
@@ -1549,10 +1644,11 @@ function gCargar() {
       S.pruebas.push(p); g.sel = p.id;
     } else p = prueba(g.sel || $("#gPrueba").value);
     if (!p) continue;
-    if (renum && g.ref && g.ref.num != null && +p.num !== g.ref.num) p.num = g.ref.num;
+    const num = renum && g.ref && g.ref.num != null ? g.ref.num : undefined;
     const serie = (g.serie || (g.ref ? "" : $("#gSerie").value)).trim();
-    let c = S.carreras.find(x => x.pruebaId === p.id && norm(x.serie) === norm(serie));
+    let c = S.carreras.find(x => x.pruebaId === p.id && norm(x.serie) === norm(serie) && (num == null || x.num == null || x.num === num));
     if (!c) { c = crear(p.id, serie, false); nuevas++ } else if (reemplazar) c.lanes = lanesVacias(S.cfg.canchas);
+    if (num != null) c.num = num;
     c.texto = null;
     for (const [n, l] of Object.entries(g.lanes)) {
       if (+n > S.cfg.canchas) { S.cfg.canchas = +n; S.carreras.forEach(ajustarLanes) }
@@ -1572,6 +1668,8 @@ function gIniciar() {
   $("#gTxt").oninput = () => { clearTimeout(t); t = setTimeout(() => { G.manual = false; gAnalizar() }, 250) };
   $("#gTxt").addEventListener("paste", () => { G.autoCargar = true; clearTimeout(t); setTimeout(() => { G.manual = false; gAnalizar() }, 30) });
   $("#gTraer").onclick = gDrive;
+  $("#gMiDrive").onclick = driveListar;
+  $("#gBuscar").addEventListener("keydown", e => { if (e.key === "Enter") driveListar() });
   $("#gLink").addEventListener("keydown", e => { if (e.key === "Enter") gDrive() });
   $("#gFile").onchange = e => { const f = e.target.files[0]; if (f) gArchivo(f); e.target.value = "" };
   $("#gLimpiar").onclick = () => { $("#gTxt").value = ""; gAnalizar() };
