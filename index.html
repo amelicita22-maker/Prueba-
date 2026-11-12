@@ -741,7 +741,7 @@ const numCarrera = c => { const p = prueba(c.pruebaId); return c.num ?? (p ? +p.
 const tituloCarrera = c => tituloPrueba(prueba(c.pruebaId), c.num);
 function ordenadas() {
   return [...S.carreras].sort((a, b) => {
-    const d = numCarrera(a) - numCarrera(b);
+    const d = (a.diaN || 0) - (b.diaN || 0) || numCarrera(a) - numCarrera(b);
     if (d) return d;
     const r = s => /final/i.test(s || "") ? 2 : /semi/i.test(s || "") ? 1 : 0;
     return r(a.serie) - r(b.serie) || (a.serie || "").localeCompare(b.serie || "", "es", { numeric: true });
@@ -1491,7 +1491,7 @@ function pintarLista() {
   $("#lista").innerHTML = l.length ? l.map(c => {
     const p = prueba(c.pruebaId); const n = c.lanes.filter(x => x.p || x.c).length;
     return `<div class="item ${c.id === S.sel ? "sel" : ""} ${c.id === S.aire ? "live" : ""}" data-id="${c.id}">
-      <div class="t"><b>${esc(tituloCarrera(c) || "(sin prueba)")}</b><small>${esc(c.serie || "—")}</small></div>
+      <div class="t"><b>${esc(tituloCarrera(c) || "(sin prueba)")}</b><small>${c.dia ? `<b>${esc(c.dia)}</b> · ` : ""}${esc(c.serie || "—")}</small></div>
       <span class="n">${n} 🛶</span>
       <button class="sm" data-aire="${c.id}" title="Mandar al aire">▶</button></div>`;
   }).join("") : `<p class="help" style="padding:10px">${S.carreras.length ? "Nada coincide con la búsqueda." : "Todavía no hay carreras. Tocá <b>+ Serie</b> para empezar."}</p>`;
@@ -1752,8 +1752,10 @@ function esEncabezado(t) {
 }
 
 // Cada hoja del Excel; si el nombre de la hoja es una categoría, se usa como título
+const MARCA_DIA = "»» JORNADA: ";      // renglón que separa las hojas (cada hoja = un día)
 function libroATexto(wb) {
-  return wb.SheetNames.map(n => (esEncabezado(n) ? n + "\n" : "") + XLSX.utils.sheet_to_csv(wb.Sheets[n], { FS: "\t", blankrows: false })).join("\n");
+  const varias = wb.SheetNames.length > 1;
+  return wb.SheetNames.map(n => (esEncabezado(n) ? n + "\n" : varias ? MARCA_DIA + n + "\n" : "") + XLSX.utils.sheet_to_csv(wb.Sheets[n], { FS: "\t", blankrows: false })).join("\n");
 }
 function bytesATexto(buf) {
   const u = new Uint8Array(buf);
@@ -1833,16 +1835,32 @@ function textoErrorDrive(e) {
   }
 }
 function base64ABytes(b64) { const bin = atob(String(b64).replace(/\s/g, "")); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u }
+// Google Drive a veces manda el archivo dentro de la respuesta y a veces como adjunto aparte (por ejemplo, el Excel completo)
+function contenidoDeResultado(r) {
+  const pl = r?.payload || {};
+  const pareceBase64 = t => typeof t === "string" && t.length > 8 && /^[A-Za-z0-9+/=\s]+$/.test(t.slice(0, 400));
+  if (pareceBase64(pl.content)) return { b64: pl.content };
+  for (const bl of r?.content || []) {
+    const blob = bl?.resource?.blob ?? bl?.blob ?? bl?.data;
+    if (pareceBase64(blob)) return { b64: blob };
+  }
+  for (const bl of r?.content || []) if (typeof bl?.resource?.text === "string" && bl.resource.text.trim()) return { texto: bl.resource.text };
+  if (typeof pl.content === "string" && pl.content.trim() && !/sent separately/i.test(pl.content)) return { texto: pl.content };
+  return null;
+}
 async function driveDescargar(id, mime) {
   const pedir = exp => mcpDrive.callTool(DRIVE, "download_file_content", exp ? { fileId: id, exportMimeType: exp } : { fileId: id }, { cache: false });
-  let r;
+  const leer = async r => {
+    const c = contenidoDeResultado(r);
+    if (!c) throw { code: "tool_error", message: "el archivo vino vacío" };
+    return c.b64 ? contenidoATexto(base64ABytes(c.b64).buffer) : bytesATexto(new TextEncoder().encode(c.texto).buffer);
+  };
   if (mime === "application/vnd.google-apps.spreadsheet" || !mime) {
-    try { r = await pedir("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }   // todas las hojas
-    catch (e) { if (e?.code !== "tool_error") throw e; r = await pedir() }                          // solo la primera, como CSV
-  } else r = await pedir();
-  const pl = r.payload || {};
-  if (!pl.content) throw { code: "tool_error", message: "el archivo vino vacío" };
-  return contenidoATexto(base64ABytes(pl.content).buffer);
+    try { return await leer(await pedir("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) }   // todas las hojas
+    catch (e) { if (["needs_reauth", "server_not_connected", "not_in_manifest", "approval_required", "blocked_by_policy", "consent_required"].includes(e?.code)) throw e }
+    return leer(await pedir());                                                                                    // plan B: la primera hoja, como CSV
+  }
+  return leer(await pedir());
 }
 async function driveCargar(id, mime, nombre) {
   try {
@@ -1960,7 +1978,7 @@ function gDetectar() {
   G.header = false; G.roles = Array(n).fill("ignorar");
   if (n === 1) { G.roles = ["texto"]; return }
   const KW = KW_COLS;
-  for (let i = 0; i < Math.min(6, R.length); i++) {
+  for (let i = 0; i < Math.min(12, R.length); i++) {
     const h = rolesTitulo(R[i]);
     if (h.filter(x => x && x !== "ignorar").length >= 2) { G.header = true; G.headerIdx = i; G.roles = h.map(x => x || "ignorar"); return }
   }
@@ -1992,11 +2010,11 @@ function gDetectar() {
 function gConstruir() {
   const groups = new Map(); let ctx = { ref: null, serie: null }, last = null, g = null;
   const grupo = () => {
-    const key = (ctx.ref ? `${ctx.ref.num}|${ctx.ref.cat}` : "def") + "|" + norm(ctx.serie || "");
+    const key = (ctx.dia || "") + "|" + (ctx.ref ? `${ctx.ref.num}|${ctx.ref.cat}` : "def") + "|" + norm(ctx.serie || "");
     if (!groups.has(key)) {
       const ref = ctx.ref; let sel = "";
       if (ref) { const p = ref.cat ? matchPrueba(ref.cat) : S.pruebas.find(x => +x.num === ref.num); sel = p ? p.id : "__nueva" }
-      groups.set(key, { ref, serie: ctx.serie || "", sel, lanes: {}, auto: 1 });
+      groups.set(key, { ref, serie: ctx.serie || "", sel, lanes: {}, auto: 1, dia: ctx.dia || "", diaN: ctx.diaN || 0 });
     }
     return groups.get(key);
   };
@@ -2020,6 +2038,8 @@ function gConstruir() {
     return;
   }
   G.rows.forEach((r, idx) => {
+    const marca = r.find(x => x.startsWith(MARCA_DIA));
+    if (marca) { ctx.dia = marca.slice(MARCA_DIA.length).trim(); ctx.diaN = (ctx.diaN || 0) + 1; ctx.ref = null; ctx.serie = null; last = null; return }
     if (G.header && esFilaTitulos(r)) return;
     // lo que está arriba de los títulos ("CLASIFICACIÓN - SÁBADO") se ignora, salvo que sea una categoría (nombre de hoja)
     if (G.header && idx < G.headerIdx && !esEncabezado(r.filter(Boolean).join(" "))) return;
@@ -2030,6 +2050,7 @@ function gConstruir() {
     const pr = r.filter((x, i) => x && ["prueba", "categoria", "sexo", "bote", "distancia"].includes(G.roles[i])).join(" ");
     if (pr) { const h = parseEncabezado(pr); if (!ctx.ref || ctx.ref.num !== h.num || ctx.ref.cat !== h.cat) { ctx.ref = { num: h.num, cat: h.cat }; last = null; if (!se) ctx.serie = h.serie || null } }
     if (se) ctx.serie = G.header ? se : (parseEncabezado(se).serie || se);
+    if (pr && ctx.ref?.num != null) grupo();      // la carrera existe aunque todavía no tenga competidores
     if (cancha && (pals.length || clubs.length)) { lane(cancha, tripulacion(pals, capGrupo()), clubs.join(" - ")); return }
     const llenas = r.filter(Boolean), t = llenas.join(" ");
     if (llenas.length <= 2 && esEncabezado(t)) {
@@ -2050,7 +2071,8 @@ function gConstruir() {
     }
     if (pals.length || clubs.length) lane(cancha, tripulacion(pals, cap), clubs.join(" - "));
   });
-  G.groups = [...groups.values()].filter(x => Object.keys(x.lanes).length);
+  G.groups = [...groups.values()].filter(x => Object.keys(x.lanes).length || x.ref?.num != null);
+  if (!G.groups.some(x => Object.keys(x.lanes).length)) G.groups = [];   // sin ningún competidor: no es un cronograma con inscriptos
 }
 
 function gPintar() {
@@ -2071,13 +2093,13 @@ function gPintar() {
   let total = 0;
   $("#gRes").innerHTML = G.groups.map((g, k) => {
     const ns = Object.keys(g.lanes).map(Number).sort((a, b) => a - b); total += ns.length;
-    const pid = g.sel || $("#gPrueba").value, serie = g.ref ? g.serie : (g.serie || $("#gSerie").value);
+    const pid = g.sel || $("#gPrueba").value, serie = g.ref ? g.serie : (g.serie || $("#gSerie").value), diaTxt = g.dia ? `<b>${esc(g.dia)}</b> · ` : "";
     const nG = $("#gRenum").checked && g.ref?.num != null ? g.ref.num : null;
     const existe = pid !== "__nueva" && S.carreras.some(c => c.pruebaId === pid && norm(c.serie) === norm(serie) && (nG == null || c.num == null || c.num === nG));
     return `<div class="card" style="background:var(--panel2);margin-bottom:8px" data-k="${k}">
       <div class="row"><label class="grow">Prueba ${selP(g)}</label>
       <label style="width:170px">Serie <input data-g="serie" list="dlSeries" value="${esc(g.ref ? g.serie : g.serie)}" placeholder="${esc(g.ref ? "" : $("#gSerie").value)}"></label>
-      <span class="help" style="padding-bottom:8px">${ns.length} canchas${existe ? " · <b style='color:var(--warn)'>ya existe</b>" : " · nueva"}${renumTxt(g, pid)}</span></div>
+      <span class="help" style="padding-bottom:8px">${diaTxt}${ns.length} canchas${existe ? " · <b style='color:var(--warn)'>ya existe</b>" : " · nueva"}${renumTxt(g, pid)}</span></div>
       <table style="font-size:13px">${ns.map(n => `<tr><td class="c" style="font-size:14px;width:30px">${n}</td><td>${esc(g.lanes[n].p) || "<i class='help'>—</i>"}</td><td>${esc(g.lanes[n].c) || "<i class='help'>sin club</i>"}</td></tr>`).join("")}</table></div>`;
   }).join("") || `<p class="help">No encontré canchas en lo que pegaste. Revisá en el paso 1 que haya una columna "Cancha" y una "Palista".</p>`;
   $("#gResumen").textContent = `${G.groups.length} carrera(s), ${total} canchas`;
@@ -2107,10 +2129,11 @@ function gCargar() {
     if (!p) continue;
     const num = renum && g.ref && g.ref.num != null ? g.ref.num : undefined;
     const serie = (g.serie || (g.ref ? "" : $("#gSerie").value)).trim();
-    let c = S.carreras.find(x => x.pruebaId === p.id && norm(x.serie) === norm(serie) && (num == null || x.num == null || x.num === num));
+    let c = S.carreras.find(x => x.pruebaId === p.id && norm(x.serie) === norm(serie) && (num == null || x.num == null || x.num === num) && (x.dia || "") === (g.dia || ""));
     if (!c) { c = crear(p.id, serie, false); nuevas++ } else if (reemplazar) c.lanes = lanesVacias(S.cfg.canchas);
     if (num != null) c.num = num;
     c.texto = null; c.origen = imp.id;
+    if (g.dia) { c.dia = g.dia; c.diaN = g.diaN } else { delete c.dia; delete c.diaN }
     for (const [n, l] of Object.entries(g.lanes)) {
       if (+n > S.cfg.canchas) { S.cfg.canchas = +n; S.carreras.forEach(ajustarLanes) }
       ajustarLanes(c); c.lanes[n - 1] = { p: l.p, c: l.c || clubDe(l.p) }; canchas++;
