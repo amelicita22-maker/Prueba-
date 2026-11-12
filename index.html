@@ -80,6 +80,10 @@ h3{font-size:13px;margin:14px 0 6px;color:var(--muted);text-transform:uppercase;
 .sep .falta{color:var(--bad);font-size:12px}
 .ley{padding:0 5px;border-radius:4px;background:#0c131b}
 @media (max-width:1100px){.unico{grid-template-columns:1fr}}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:20;padding:16px}
+.dlg[hidden]{display:none}
+.dlgbox{background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:16px;max-width:520px;width:100%;display:flex;flex-direction:column;gap:12px}
+.dlgbox p{margin:0;white-space:pre-line;font-size:15px}
 .toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#203247;border:1px solid var(--acc);padding:8px 14px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 .toast.on{opacity:1}
 /* ---- Modo pantalla (ventana para transmitir) ---- */
@@ -135,7 +139,7 @@ body.pantalla.transp{background:transparent}
       <p class="help">En Excel seleccioná <b>todo el bloque</b> (pueden ser muchas carreras juntas), copiá con <span class="kbd">Ctrl</span>+<span class="kbd">C</span> y pegalo acá con <span class="kbd">Ctrl</span>+<span class="kbd">V</span>.
       El programa separa solo cada casilla (cancha, palistas, club) y arma todas las carreras. Si en la grilla hay renglones de título como <b>"19- CADETES CABALLEROS K2 500"</b> o <b>"SERIE 2"</b>, los usa para separar las carreras.</p>
       <div class="row">
-        <label class="grow">…o abrir el archivo directamente (.xlsx, .xls, .csv) <input type="file" id="gFile" accept=".xlsx,.xls,.ods,.csv,.txt"></label>
+        <label class="grow">…o abrir el archivo directamente (.xlsx, .xls, .csv) <input type="file" id="gFile" accept=".xlsx,.xls,.ods,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.oasis.opendocument.spreadsheet,text/csv,text/plain"></label>
       </div>
       <div class="row">
         <label class="grow">…o pegar el enlace de Google Drive / Google Sheets
@@ -272,7 +276,7 @@ CLUB DE REGATAS BARADERO
         <p class="help">Guarda todo (pruebas, carreras y diseño) en un archivo. Sirve para pasarlo a otra computadora.</p>
         <div class="row">
           <button id="btnBackup">⬇ Guardar copia (.json)</button>
-          <label class="grow">Abrir copia <input type="file" id="fileJSON" accept=".json"></label>
+          <label class="grow">Abrir copia <input type="file" id="fileJSON" accept=".json,application/json"></label>
         </div>
         <h3>Imágenes</h3>
         <div class="row"><button id="btnPNGall">⬇ Descargar PNG de todas las carreras</button></div>
@@ -355,6 +359,10 @@ CLUB DE REGATAS BARADERO
 
 <div id="pantalla"></div>
 <div class="toast" id="toast"></div>
+<div id="dlg" class="dlg" hidden><div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="dlgMsg">
+  <p id="dlgMsg"></p><input id="dlgIn" hidden>
+  <div class="row" style="justify-content:flex-end;margin:0"><button id="dlgNo">Cancelar</button><button class="pri" id="dlgSi">Aceptar</button></div>
+</div></div>
 <datalist id="dlSeries"></datalist>
 <datalist id="dlClubes"></datalist>
 <datalist id="dlPalistas"></datalist>
@@ -559,6 +567,25 @@ function guardar(inmediato) {
 }
 
 /* ================= UTILIDADES ================= */
+// Avisos y preguntas dentro de la página (alert/confirm/prompt no funcionan en todos lados)
+function dialogo(msg, o = {}) {
+  return new Promise(ok => {
+    const d = document.getElementById("dlg"), inp = document.getElementById("dlgIn"), si = document.getElementById("dlgSi"), no = document.getElementById("dlgNo");
+    if (!d) { ok(o.soloOk ? undefined : o.pedir ? null : false); return }
+    document.getElementById("dlgMsg").textContent = msg;
+    inp.hidden = !o.pedir; inp.value = o.valor ?? "";
+    no.hidden = !!o.soloOk; si.textContent = o.soloOk ? "Entendido" : "Aceptar";
+    d.hidden = false; (o.pedir ? inp : si).focus();
+    const fin = v => { d.hidden = true; si.onclick = no.onclick = inp.onkeydown = d.onkeydown = null; ok(v) };
+    si.onclick = () => fin(o.pedir ? inp.value : o.soloOk ? undefined : true);
+    no.onclick = () => fin(o.pedir ? null : false);
+    inp.onkeydown = e => { if (e.key === "Enter") si.click() };
+    d.onkeydown = e => { if (e.key === "Escape" && !o.soloOk) no.click() };
+  });
+}
+const aviso = m => dialogo(m, { soloOk: true });
+const confirmar = m => dialogo(m);
+const pedir = (m, v) => dialogo(m, { pedir: true, valor: v });
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function toast(m, ms) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), ms || 1800) }
@@ -889,7 +916,7 @@ function iniciarEditor() {
   $("#btnOcultar").onclick = toggleOculto;
   $("#btnPantalla").onclick = abrirPantalla;
   $("#btnDuplicar").onclick = duplicar;
-  $("#btnLimpiar").onclick = () => { const c = carrera(S.sel); if (c && confirm("¿Vaciar todas las canchas de esta carrera?")) { c.lanes = lanesVacias(S.cfg.canchas); c.texto = null; pintarTodo() } };
+  $("#btnLimpiar").onclick = async () => { const c = carrera(S.sel); if (c && await confirmar("¿Vaciar todas las canchas de esta carrera?")) { c.lanes = lanesVacias(S.cfg.canchas); c.texto = null; pintarTodo() } };
   $("#btnBorrar").onclick = borrarCarrera;
   $("#btnVideo").onclick = async () => {
     const c = carrera(S.sel); if (!c) return;
@@ -912,24 +939,24 @@ function iniciarEditor() {
   $("#btnBackup").onclick = () => descargar(`canchas-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S), "application/json");
   $("#fileJSON").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { const n = JSON.parse(await f.text()); if (!n.pruebas) throw 0; if (!confirm("Esto reemplaza todo lo cargado. ¿Seguir?")) return; S = n; S.cfg = { ...CFG_BASE, ...S.cfg }; pintarTodo(); toast("Copia cargada") }
-    catch (er) { alert("Ese archivo no es una copia válida") }
+    try { const n = JSON.parse(await f.text()); if (!n.pruebas) throw 0; if (!await confirmar("Esto reemplaza todo lo cargado. ¿Seguir?")) return; S = n; S.cfg = { ...CFG_BASE, ...S.cfg }; pintarTodo(); toast("Copia cargada") }
+    catch (er) { aviso("Ese archivo no es una copia válida") }
     e.target.value = "";
   };
   $("#btnPNGall").onclick = async () => {
     const l = ordenadas(); if (!l.length) return toast("No hay carreras");
     for (const c of l) { await descargar(nombreArchivo(c), await pngDe(c)); await new Promise(r => setTimeout(r, 350)) }
   };
-  $("#btnBorrarTodo").onclick = () => { if (confirm("¿Borrar TODAS las carreras cargadas? (las pruebas y el diseño quedan)")) { S.carreras = []; S.sel = S.aire = null; pintarTodo() } };
+  $("#btnBorrarTodo").onclick = async () => { if (await confirmar("¿Borrar TODAS las carreras cargadas? (las pruebas y el diseño quedan)")) { S.carreras = []; S.sel = S.aire = null; pintarTodo() } };
 
   // pruebas
   $("#btnAddPrueba").onclick = () => {
     const max = Math.max(0, ...S.pruebas.map(p => +p.num || 0));
     S.pruebas.push({ id: uid(), num: max + 1, cat: "", sexo: "M", bote: "K1", dist: "500", titulo: "" }); pintarPruebas(); cambio(true);
   };
-  $("#btnRenumerar").onclick = () => { if (confirm("¿Renumerar todas las pruebas 1, 2, 3… en el orden de la tabla?")) { S.pruebas.forEach((p, i) => p.num = i + 1); pintarPruebas(); cambio(true) } };
-  $("#btnResetPruebas").onclick = () => {
-    if (!confirm("Vuelve a la lista original del PDF. Las carreras de pruebas que ya no existan quedan sin prueba. ¿Seguir?")) return;
+  $("#btnRenumerar").onclick = async () => { if (await confirmar("¿Renumerar todas las pruebas 1, 2, 3… en el orden de la tabla?")) { S.pruebas.forEach((p, i) => p.num = i + 1); pintarPruebas(); cambio(true) } };
+  $("#btnResetPruebas").onclick = async () => {
+    if (!await confirmar("Vuelve a la lista original del PDF. Las carreras de pruebas que ya no existan quedan sin prueba. ¿Seguir?")) return;
     const viejas = S.pruebas; S.pruebas = pruebasPDF();
     S.carreras.forEach(c => { const v = viejas.find(p => p.id === c.pruebaId); const n = v && S.pruebas.find(p => p.num == v.num); c.pruebaId = n ? n.id : c.pruebaId });
     pintarPruebas(); cambio(true);
@@ -951,7 +978,7 @@ function iniciarEditor() {
   $("#cfLogo").onchange = async e => { const f = e.target.files[0]; if (f) { S.cfg.logo = await reducirImagen(f, 400, "image/png"); pintarConfig(); cambio(true) } e.target.value = "" };
   $("#btnQuitarImg").onclick = () => { S.cfg.img = ""; cambio(true) };
   $("#btnQuitarLogo").onclick = () => { S.cfg.logo = ""; cambio(true) };
-  $("#btnResetCfg").onclick = () => { if (confirm("¿Volver al diseño original? (se quitan imagen y logo)")) { S.cfg = { ...CFG_BASE, clubes: S.cfg.clubes }; pintarConfig(); pintarFilas(); cambio(true) } };
+  $("#btnResetCfg").onclick = async () => { if (await confirmar("¿Volver al diseño original? (se quitan imagen y logo)")) { S.cfg = { ...CFG_BASE, clubes: S.cfg.clubes }; pintarConfig(); pintarFilas(); cambio(true) } };
 
   // atajos de teclado
   document.addEventListener("keydown", e => {
@@ -1113,10 +1140,10 @@ function nuevaPruebaSig() {
   const c = carrera(S.sel); const i = c ? ps.findIndex(p => p.id === c.pruebaId) : -1;
   const p = ps[i + 1] || ps[0]; crear(p.id, "Serie 1"); pintarTodo(); focoPrimero();
 }
-function crearLote() {
-  const num = prompt("Número de prueba:"); if (!num) return;
-  const p = S.pruebas.find(x => String(x.num) === num.trim()); if (!p) return alert("No existe la prueba " + num);
-  const n = +prompt(`¿Cuántas series para\n${tituloPrueba(p)}?\n(si es una sola, poné 1 y se llama "Final")`, "2"); if (!n) return;
+async function crearLote() {
+  const num = await pedir("Número de prueba:"); if (!num) return;
+  const p = S.pruebas.find(x => String(x.num) === num.trim()); if (!p) return aviso("No existe la prueba " + num);
+  const n = +(await pedir(`¿Cuántas series para\n${tituloPrueba(p)}?\n(si es una sola, poné 1 y se llama "Final")`, "2")); if (!n) return;
   if (n === 1) crear(p.id, "Final"); else for (let i = 1; i <= n; i++) crear(p.id, "Serie " + i, i === 1);
   pintarTodo(); focoPrimero();
 }
@@ -1126,8 +1153,8 @@ function duplicar() {
   const c = carrera(S.sel); if (!c) return;
   const d = crear(c.pruebaId, sigSerie(c.serie)); d.lanes = c.lanes.map(l => ({ ...l })); d.texto = c.texto; pintarTodo();
 }
-function borrarCarrera() {
-  const c = carrera(S.sel); if (!c || !confirm("¿Borrar esta carrera?")) return;
+async function borrarCarrera() {
+  const c = carrera(S.sel); if (!c || !await confirmar("¿Borrar esta carrera?")) return;
   const l = ordenadas(); const i = l.findIndex(x => x.id === c.id);
   S.carreras = S.carreras.filter(x => x.id !== c.id);
   if (S.aire === c.id) S.aire = null;
@@ -1143,7 +1170,7 @@ function moverAire(d) {
 function toggleOculto() { S.oculto = !S.oculto; guardar(true); pintarAire() }
 function abrirPantalla() {
   const w = window.open(location.href.split("#")[0] + "#pantalla", "pantalla_canchas", "width=1280,height=720");
-  if (!w) alert("El navegador bloqueó la ventana. Permití ventanas emergentes para esta página.");
+  if (!w) aviso("No se pudo abrir la ventana de transmisión.\n\nSi estás en el link de prueba: desde ahí no se puede, usá el programa (.exe) o el archivo carga-canchas.html abierto en Chrome.\nSi estás en Chrome o Edge: permití las ventanas emergentes para esta página (ícono a la derecha de la barra de direcciones).");
 }
 
 /* ---- pegar lista ---- */
@@ -1326,7 +1353,7 @@ async function gDrive() {
   if (hoja) urls = [`https://docs.google.com/spreadsheets/d/${hoja[1]}/export?format=xlsx`,
     `https://docs.google.com/spreadsheets/d/${hoja[1]}/gviz/tq?tqx=out:csv${gid ? "&gid=" + gid : ""}&headers=0`];
   else if (arch) urls = [`https://drive.google.com/uc?export=download&id=${arch[1]}`];
-  else return alert("Ese enlace no parece de Google Drive ni de Google Sheets.");
+  else return aviso("Ese enlace no parece de Google Drive ni de Google Sheets.");
   const b = $("#gTraer"); b.disabled = true; b.textContent = "Trayendo…";
   let error = "";
   for (const u of urls) {
@@ -1340,9 +1367,9 @@ async function gDrive() {
     } catch (e) { error = e.message }
   }
   b.disabled = false; b.textContent = "Traer de Drive";
-  alert(error === "privado" || /http 40[13]/.test(error)
+  aviso(error === "privado" || /http 40[13]/.test(error)
     ? "No pude abrir la planilla: no está compartida.\nEn Drive tocá Compartir → Acceso general → \"Cualquier persona con el enlace\" y probá de nuevo."
-    : "No pude traer la planilla de Drive (" + error + ").\nRevisá la conexión a internet. Si sigue sin andar: en Drive, Archivo → Descargar → Microsoft Excel, y abrí ese archivo con el botón de arriba.");
+    : "No pude traer la planilla de Drive (" + error + ").\nRevisá la conexión a internet. En el link de prueba esto no funciona: usá el programa (.exe).\nOtra forma: en Drive, Archivo → Descargar → Microsoft Excel, y abrí ese archivo con el botón \"Elegir archivo\" de arriba.");
 }
 async function gArchivo(f) {
   let txt;
@@ -1351,7 +1378,7 @@ async function gArchivo(f) {
       if (!window.XLSX) await new Promise((ok, mal) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; s.onload = ok; s.onerror = mal; document.head.appendChild(s) });
       const wb = XLSX.read(await f.arrayBuffer());
       txt = libroATexto(wb);
-    } catch (e) { return alert("Para abrir archivos .xlsx directamente hace falta internet.\nSin internet: abrí el Excel, seleccioná todo (Ctrl+A), copiá (Ctrl+C) y pegalo acá (Ctrl+V).") }
+    } catch (e) { return aviso("No pude leer ese archivo (" + f.name + ").\nProbá así: abrí el Excel, seleccioná todo (Ctrl+A), copiá (Ctrl+C) y pegalo en el recuadro de abajo (Ctrl+V).") }
   } else {
     txt = await leerTexto(f);
     if (!txt.includes("\t")) { const l0 = txt.split(/\r?\n/)[0] || ""; const d = l0.split(";").length >= l0.split(",").length ? ";" : ","; txt = txt.split(/\r?\n/).map(l => splitCSV(l, d).join("\t")).join("\n") }
@@ -1590,9 +1617,9 @@ function pintarPruebas() {
       const i = S.pruebas.indexOf(p), j = i + +b.dataset.mv; if (j < 0 || j >= S.pruebas.length) return;
       [S.pruebas[i], S.pruebas[j]] = [S.pruebas[j], S.pruebas[i]]; pintarPruebas(); guardar();
     });
-    tr.querySelector("[data-del]").onclick = () => {
+    tr.querySelector("[data-del]").onclick = async () => {
       const usadas = S.carreras.filter(c => c.pruebaId === p.id).length;
-      if (!confirm(`¿Borrar la prueba "${tituloPrueba(p)}"?` + (usadas ? `\nTambién se borran sus ${usadas} carreras cargadas.` : ""))) return;
+      if (!await confirmar(`¿Borrar la prueba "${tituloPrueba(p)}"?` + (usadas ? `\nTambién se borran sus ${usadas} carreras cargadas.` : ""))) return;
       S.pruebas = S.pruebas.filter(x => x !== p); S.carreras = S.carreras.filter(c => c.pruebaId !== p.id);
       if (!carrera(S.sel)) S.sel = ordenadas()[0]?.id || null; if (!carrera(S.aire)) S.aire = null;
       pintarTodo();
