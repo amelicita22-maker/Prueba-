@@ -1961,9 +1961,9 @@ function gAnalizar() {
   G.autoCargar = false;
 }
 
-const KW_COLS = [["ignorar", /^(HORA|HORARIO|CLASIF|CLASIFICACION|TIEMPO|TIEMPOS|POS|POSICION|PUESTO|LUGAR|OBS|OBSERVACIONES|DORSAL)\.?$/],
-  ["cancha", /^(CANCHA|CANCHAS|CARRIL|ANDARIVEL|AND|CALLE|LANE|N|NRO|NO|#)\.?°?( ?\/ ?N[°ºO]?\.?)?$/], ["serie", /^(SERIE|SERIES|HEAT|FASE|RONDA|ETAPA|INSTANCIA)$/],
-  ["categoria", /^CATEGOR/], ["sexo", /^(SEXO|GENERO|RAMA)\b/], ["bote", /^(BOTE|BOTES|EMBARCACION|EMBARC\.?|BARCO|TIPO|MODALIDAD|KAYAK)$/], ["distancia", /^(DISTANCIA|DIST\.?|METROS|MTS\.?|MTRS)$/],
+const KW_COLS = [["ignorar", /^(HORA|HORARIO|HR|HS|HRS|CLASIF|CLASIFICACION|TIEMPO|TIEMPOS|POS|POSICION|PUESTO|LUGAR|OBS|OBSERVACIONES|DORSAL|PTO|PTOS|PUNTOS|PUNTAJE)\.?$/],
+  ["cancha", /^(CANCHA|CANCHAS|CARRIL|ANDARIVEL|AND|CALLE|LANE|P|PISTA|N|NRO|NO|#)\.?°?( ?\/ ?N[°ºO]?\.?)?$/], ["serie", /^(SERIE|SERIES|HEAT|FASE|RONDA|ETAPA|INSTANCIA|TIPO|S-S\/F-F)$/],
+  ["categoria", /^(CATEGOR|CAT\.?$)/], ["sexo", /^(SEXO|GENERO|RAMA)\b/], ["bote", /^(BOTE|BOTES|EMBARCACION|EMBARC\.?|BARCO|MODALIDAD|KAYAK)$/], ["distancia", /^(DISTANCIA|DIST\.?|METROS|MTS\.?|MTRS)$/],
   ["palista", /PALIST|NOMBRE|APELLIDO|TRIPUL|DEPORTISTA|ATLETA|COMPETIDOR|INTEGRANTE/], ["club", /CLUB|INSTITUC|ENTIDAD|EQUIPO|ESCUELA|DELEGAC/], ["prueba", /PRUEBA|CARRERA|REGATA|EVENTO/]];
 // Si un renglón es de títulos de columna ("Cancha | Nombre | Club") devuelve el rol de cada celda
 function rolesTitulo(r) {
@@ -1971,6 +1971,8 @@ function rolesTitulo(r) {
   // "N°" + "AND. / N°": el N° suelto es el número de carrera
   if (out.filter(x => x === "cancha").length > 1)
     out.forEach((x, i) => { if (x === "cancha" && /^(N|NRO|NO|#)\.?$/.test(norm(r[i]).replace(/[°º]/g, ""))) out[i] = "prueba" });
+  if (out.includes("prueba") && out.filter(x => x === "cancha").length > 1)
+    out.forEach((x, i) => { if (x === "cancha" && /^(N|NRO|NO|#)\.?$/.test(norm(r[i]).replace(/[°º]/g, ""))) out[i] = "ignorar" });
   return out;
 }
 function esFilaTitulos(r) { return rolesTitulo(r).filter(x => x && x !== "ignorar").length >= 2 }
@@ -2008,6 +2010,18 @@ function gDetectar() {
   else if (txt.length >= 2) { txt.forEach(s => G.roles[s.i] = "palista"); G.roles[txt[txt.length - 1].i] = "club" }
 }
 
+// "1S2" → Serie 1 · "1SF2" → Semifinal 1 · "FD" → Final directa · "FA" → Final A
+function etapaDeCodigo(t) {
+  const n = norm(t).replace(/\s+/g, "");
+  let m;
+  if ((m = /^(\d+)S(\d+)$/.exec(n))) return "Serie " + m[1];
+  if ((m = /^(\d+)SF(\d+)$/.exec(n))) return "Semifinal " + m[1];
+  if (n === "FD") return "Final directa";
+  if (n === "F" || n === "FINAL") return "Final";
+  if ((m = /^F([A-D])$/.exec(n))) return "Final " + m[1];
+  if ((m = /^R(\d*)$/.exec(n))) return "Repechaje" + (m[1] ? " " + m[1] : "");
+  return t;
+}
 function gConstruir() {
   const groups = new Map(); let ctx = { ref: null, serie: null }, last = null, g = null;
   const grupo = () => {
@@ -2048,9 +2062,11 @@ function gConstruir() {
     const cancha = enteroCancha(by("cancha")[0]);
     const pals = by("palista"), clubs = by("club"), texto = by("texto").join(" "), se = by("serie")[0];
     // la prueba se arma con las columnas en el orden de la planilla (N°, categoría, bote, rama…)
-    const pr = r.filter((x, i) => x && ["prueba", "categoria", "sexo", "bote", "distancia"].includes(G.roles[i])).join(" ");
+    // "M"/"F"/"X" en la columna de sexo se escriben enteros (para no confundir "500 M" con metros)
+    const sexoPal = x => ({ M: "CABALLEROS", F: "DAMAS", X: "MIXTO", V: "CABALLEROS", D: "DAMAS" })[norm(x)] || x;
+    const pr = r.map((x, i) => x && G.roles[i] === "sexo" ? sexoPal(x) : x).filter((x, i) => x && ["prueba", "categoria", "sexo", "bote", "distancia"].includes(G.roles[i])).join(" ");
     if (pr) { const h = parseEncabezado(pr); if (!ctx.ref || ctx.ref.num !== h.num || ctx.ref.cat !== h.cat) { ctx.ref = { num: h.num, cat: h.cat }; last = null; if (!se) ctx.serie = h.serie || null } }
-    if (se) ctx.serie = G.header ? se : (parseEncabezado(se).serie || se);
+    if (se) ctx.serie = G.header ? etapaDeCodigo(se) : (parseEncabezado(se).serie || se);
     if (pr && ctx.ref?.num != null) grupo();      // la carrera existe aunque todavía no tenga competidores
     if (cancha && (pals.length || clubs.length)) { lane(cancha, tripulacion(pals, capGrupo()), clubs.join(" - ")); return }
     const llenas = r.filter(Boolean), t = llenas.join(" ");
@@ -2074,6 +2090,9 @@ function gConstruir() {
   });
   G.groups = [...groups.values()].filter(x => Object.keys(x.lanes).length || x.ref?.num != null);
   if (!G.groups.some(x => Object.keys(x.lanes).length)) G.groups = [];   // sin ningún competidor: no es un cronograma con inscriptos
+  const diasConGente = new Set(G.groups.filter(x => Object.keys(x.lanes).length).map(x => x.dia || ""));
+  G.groups = G.groups.filter(x => diasConGente.has(x.dia || ""));
+  if (diasConGente.size <= 1) G.groups.forEach(x => { x.dia = ""; x.diaN = 0 });
 }
 
 function gPintar() {
