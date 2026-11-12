@@ -37,6 +37,29 @@ function crearVentana() {
   win.webContents.on("did-create-window", w => w.on("page-title-updated", e => e.preventDefault()));
 }
 
+// Servidor local para OBS (fuente "Navegador", con transparencia real): http://localhost:7878/pantalla
+const http = require("http"), fs = require("fs");
+let estado = "", puerto = 0;
+ipcMain.on("estado", (_e, json) => { if (typeof json === "string") estado = json });
+ipcMain.handle("urlPantalla", () => puerto ? `http://localhost:${puerto}/pantalla` : "");
+function iniciarServidor(p) {
+  const srv = http.createServer((req, res) => {
+    const ruta = (req.url || "").split("?")[0];
+    if (ruta === "/estado") { res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }); return res.end(estado || "{}") }
+    if (ruta === "/" || ruta === "/pantalla") {
+      fs.readFile(path.join(__dirname, "index.html"), (err, data) => {
+        if (err) { res.writeHead(500); return res.end() }
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(data);
+      });
+      return;
+    }
+    res.writeHead(404); res.end();
+  });
+  srv.on("error", () => { if (p < 7890) iniciarServidor(p + 1) });
+  srv.listen(p, "127.0.0.1", () => { puerto = p });   // solo esta computadora
+}
+iniciarServidor(7878);
+
 Menu.setApplicationMenu(null);
 app.whenReady().then(crearVentana);
 app.on("window-all-closed", () => app.quit());

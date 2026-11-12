@@ -39,6 +39,13 @@ Ya trae cargadas las 122 pruebas del **Campeonato Provincial de Velocidad – Ge
 
 Todo se guarda solo en el navegador. Hacé una **copia de seguridad (.json)** antes de cambiar de computadora.
 
+## Diseño
+- 8 modelos de cartel (Agua, Noche, Deportivo, Claro, Cristal, TV dorado, Humo, Neón) y 8 de zócalo.
+- 8 tipos de letra (Oswald, Montserrat, Bebas Neue, Barlow Condensed y Roboto Condensed van incluidas, licencia OFL).
+- Logo del club organizador en el cartel y en el zócalo.
+- Pestaña **Regatas**: regatas guardadas con nombre y archivos cargados (se pueden borrar enteros).
+- En el `.exe`, OBS puede usar la fuente **Navegador** en `http://localhost:7878/pantalla` (transparencia real).
+
 ## Programa para Windows (.exe)
 La carpeta `app/` arma el programa de escritorio (no necesita navegador ni internet):
 ```

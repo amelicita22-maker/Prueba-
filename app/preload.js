@@ -1,3 +1,7 @@
-// Puente seguro: la página puede pedir una planilla de Google Drive/Sheets (sin bloqueos del navegador)
+// Puente seguro entre la página y el programa de Windows
 const { contextBridge, ipcRenderer } = require("electron");
-contextBridge.exposeInMainWorld("nativo", { traer: url => ipcRenderer.invoke("traer", url) });
+contextBridge.exposeInMainWorld("nativo", {
+  traer: url => ipcRenderer.invoke("traer", url),          // planillas de Google Drive/Sheets
+  estado: json => ipcRenderer.send("estado", json),         // estado actual, para la fuente Navegador de OBS
+  urlPantalla: () => ipcRenderer.invoke("urlPantalla")
+});
