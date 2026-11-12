@@ -28,6 +28,16 @@ header h1{font-size:16px;margin:0 12px 0 0}
 .tabs button.on{background:var(--acc2);border-color:var(--acc)}
 .spacer{flex:1}
 .aire{display:flex;gap:6px;align-items:center}
+.seg{display:inline-flex}
+.seg button{border-radius:0}
+.seg button:first-child{border-radius:6px 0 0 6px}
+.seg button:last-child{border-radius:0 6px 6px 0;margin-left:-1px}
+.seg button.on{background:var(--acc2);border-color:var(--acc)}
+.galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:6px}
+.galeria button{padding:6px;display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:center;white-space:normal}
+.galeria button.on{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
+.galeria .mini{aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#2a2a2a}
+.galeria .mini svg{width:100%;height:100%;display:block}
 .livebadge{background:var(--bad);color:#fff;font-weight:700;border-radius:4px;padding:2px 6px;font-size:12px}
 .livebadge.off{background:#555}
 main{display:flex;height:calc(100% - 51px)}
@@ -121,6 +131,9 @@ body.pantalla.transp{background:transparent}
     <span id="liveTxt" class="help"></span>
     <button id="btnPrev" title="Carrera anterior al aire (←)">◀</button>
     <button id="btnNext" title="Siguiente carrera al aire (→)">▶</button>
+    <div class="seg" role="group" aria-label="Qué se muestra en pantalla">
+      <button id="vLista" title="Mostrar la lista de canchas">Canchas</button><button id="vZocalo" title="Mostrar el zócalo con la carrera (tecla Z)">Zócalo</button>
+    </div>
     <button id="btnOcultar" title="Ocultar/mostrar el cartel (tecla O)">Ocultar</button>
     <button id="btnPantalla" class="pri" title="Abre la ventana que se captura en OBS">📺 Abrir pantalla</button>
   </div>
@@ -250,7 +263,7 @@ CLUB DE REGATAS BARADERO
       </div>
       <div class="prevw">
         <div class="card">
-          <h2>Vista previa (la que estás editando)</h2>
+          <h2 id="prevTit">Vista previa (la que estás editando)</h2>
           <div class="preview" id="preview"></div>
           <div class="row" style="margin-top:8px"><button class="ok" id="btnPNG2" style="font-size:15px;padding:8px 16px">⬇ Descargar esta imagen (PNG 1920×1080)</button>
             <button class="pri" id="btnVideo" style="font-size:15px;padding:8px 16px" hidden>🎬 Descargar video con la lista subiendo</button></div>
@@ -306,6 +319,13 @@ CLUB DE REGATAS BARADERO
   <section class="view" id="v-config">
     <div class="cols">
       <div class="card" style="flex:1 1 420px">
+        <h2>Modelo del cartel de canchas</h2>
+        <div class="galeria" id="galCartel"></div>
+        <p class="help">Los colores de la sección de abajo se aplican al modelo "Agua". Los otros modelos tienen sus colores propios.</p>
+        <h2 style="margin-top:16px">Modelo del zócalo</h2>
+        <p class="help">El zócalo es la franja de abajo que informa qué carrera se corre: número, categoría, rama, bote, distancia y serie. Se muestra con el botón <b>Zócalo</b> de arriba (o la tecla <b>Z</b>).</p>
+        <div class="galeria" id="galZocalo"></div>
+        <div class="grid2" style="margin:8px 0 18px"><label>Nombre del evento (aparece en el zócalo; vacío = no se muestra) <input id="cfEvento"></label></div>
         <h2>Diseño del cartel</h2>
         <div class="grid2">
           <label>Forma de la lista
@@ -587,7 +607,7 @@ const CLUBES_BASE = [
 const CFG_BASE = {
   canchas: 9, fondo: "chroma", colorFondo: "#00b140", img: "", logo: "",
   c1: "#d7f0fc", c2: "#7cc8ef", texto: "#0b1d33", ancho: 1240, offset: 0, font: 40,
-  may: true, vacias: false, estilo: "escalonado", visibles: 10, vel: 50, pausa: 3, cNum: "#0b4f86", cClub: "#0d5c99", sep: " - ", sM: "CABALLEROS", sF: "DAMAS", sX: "MIXTO",
+  may: true, vacias: false, estilo: "escalonado", modelo: "agua", zocalo: "barra", evento: "CAMPEONATO PROVINCIAL DE VELOCIDAD · GENERAL VILLEGAS 2026", visibles: 10, vel: 50, pausa: 3, cNum: "#0b4f86", cClub: "#0d5c99", sep: " - ", sM: "CABALLEROS", sF: "DAMAS", sX: "MIXTO",
   clubes: CLUBES_BASE.join("\n")
 };
 
@@ -717,68 +737,201 @@ function lineasCarrera(c, fs, max) {
   });
   return out;
 }
-function svgCartel(c, opt = {}) {
+/* ================= MODELOS DE CARTEL Y DE ZÓCALO ================= */
+const MODELOS_CARTEL = { agua: "Agua (celeste)", noche: "Noche (oscuro)", deportivo: "Deportivo (bandas)", claro: "Claro (minimal)" };
+const MODELOS_ZOCALO = { barra: "Barra celeste", cinta: "Cinta deportiva", vidrio: "Vidrio oscuro", minimal: "Minimal blanco" };
+function paleta(m) {
   const cf = S.cfg;
-  let bg = "";
-  if (cf.fondo === "chroma" || cf.fondo === "color") bg = `<rect width="${W}" height="${H}" fill="${esc(cf.colorFondo)}"/>`;
-  else if (cf.fondo === "imagen") bg = cf.img
-    ? `<image href="${cf.img}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>`
-    : `<rect width="${W}" height="${H}" fill="url(#cielo)"/>`;
-  const defs = `<defs>
+  switch (m) {
+    case "noche": return { m, panel: "#0b1a2c", panelOp: .93, borde: "#29b6f6", acento: "#29b6f6", acento2: "#ffc145", texto: "#ffffff", club: "#8fd3ff", num: "#29b6f6", numTxt: "#0b1a2c", sep: "#ffffff", sepOp: .16, rx: 18 };
+    case "deportivo": return { m, panel: "#ffffff", panelOp: 1, borde: "#1d3557", acento: "#e63946", acento2: "#a8dadc", oscuro: "#1d3557", texto: "#1d3557", club: "#c1121f", num: "#1d3557", numTxt: "#ffffff", zebra: "#e9eff5", sep: "#000", sepOp: 0, rx: 0 };
+    case "claro": return { m, panel: "#ffffff", panelOp: .97, borde: "#d5dbe1", acento: "#00999a", acento2: "#5d6b78", texto: "#1f2933", club: "#5d6b78", num: "none", numTxt: "#00999a", sep: "#dfe4e8", sepOp: 1, rx: 14 };
+    default: return { m: "agua", texto: cf.texto, club: cf.cClub, num: cf.cNum, numTxt: "#ffffff", sep: "#ffffff", sepOp: .75, rx: 46, c1: cf.c1, c2: cf.c2 };
+  }
+}
+// "15- CADETES CABALLEROS K2 500" → número y texto por separado
+function partesTitulo(c) {
+  const full = tituloCarrera(c), m = /^(\d+)-\s*(.*)$/.exec(full);
+  return { num: m ? m[1] : "", texto: U(m ? m[2] : full), serie: U(c.serie || "") };
+}
+function fondoSVG() {
+  const cf = S.cfg;
+  if (cf.fondo === "chroma" || cf.fondo === "color") return `<rect width="${W}" height="${H}" fill="${esc(cf.colorFondo)}"/>`;
+  if (cf.fondo === "imagen") return cf.img ? `<image href="${cf.img}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>` : `<rect width="${W}" height="${H}" fill="url(#cielo)"/>`;
+  return "";
+}
+function defsSVG() {
+  const cf = S.cfg;
+  return `<defs>
     <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8e9aa6"/><stop offset=".55" stop-color="#6f7d6a"/><stop offset=".56" stop-color="#7d8a93"/><stop offset="1" stop-color="#55606a"/></linearGradient>
     <linearGradient id="gbox" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${esc(cf.c1)}"/><stop offset="1" stop-color="${esc(cf.c2)}"/></linearGradient>
     <linearGradient id="gtit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${esc(cf.c2)}"/><stop offset=".5" stop-color="${esc(cf.c1)}"/><stop offset="1" stop-color="${esc(cf.c2)}"/></linearGradient>
+    <linearGradient id="gnum" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${esc(cf.cNum)}" stop-opacity=".85"/><stop offset="1" stop-color="${esc(cf.cNum)}"/></linearGradient>
   </defs>`;
-  if (!c || opt.oculto) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">${defs}${bg}</svg>`;
+}
+const abreSVG = (h = H) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${h}" width="${W}" height="${h}" font-family="${FONT}" font-weight="bold">`;
+const txt = (x, y, fs, color, t, extra = "") => `<text x="${x}" y="${y}" font-size="${fs}" fill="${color}"${extra}>${esc(t)}</text>`;
+// achica la letra hasta que el texto entre en el ancho
+function letraQueEntra(t, max, desde, hasta = 22, italica) { let fs = desde; while (fs > hasta && ancho(t, fs) * (italica ? 1.02 : 1) > max) fs--; return fs }
 
+// cada modelo usa nombres internos propios, así varios dibujos pueden convivir en la misma página
+const unico = (svg, suf) => svg.replace(/(id="|url\(#)(cielo|gbox|gtit|gnum|cb|clist|clogo)\b/g, `$1$2_${suf}`);
+/* ---------- Cartel (lista de canchas) ---------- */
+function svgCartel(c, opt = {}) { const m = opt.modelo || S.cfg.modelo || "agua"; return unico(svgCartelBase(c, opt), "c" + m) }
+function svgCartelBase(c, opt = {}) {
+  const cf = S.cfg, modelo = opt.modelo || cf.modelo || "agua", P = paleta(modelo);
+  const bg = fondoSVG(), defs = defsSVG();
+  if (!c || opt.oculto) return `${abreSVG()}${defs}${bg}</svg>`;
   const { bw, bx, lY, lH } = geometria(), tY = 52, tH = 135;
-  const p = prueba(c.pruebaId);
-  const t1 = U(tituloPrueba(p, c.num)), t2 = U(c.serie);
-  const tmax = bw - 150;
-  let tfs = 46; while (tfs > 24 && (ancho(t1, tfs) > tmax || ancho(t2, tfs) > tmax)) tfs--;
-  const tx = bx + (cf.logo ? 115 : 50);
-  const tLines = t2 ? [t1, t2] : [t1];
-  const tStart = tY + tH / 2 - (tLines.length - 1) * tfs * 0.6 + tfs * 0.35;
-  const tituloSVG = tLines.map((t, i) => `<text x="${tx}" y="${tStart + i * tfs * 1.2}" font-size="${tfs}">${esc(t)}</text>`).join("");
-
-  // lista de canchas (si no entra, se desplaza hacia arriba como un video)
-  const L = listaDe(c, bx, bw, lY, lH);
+  const T = partesTitulo(c);
+  const L = listaDe(c, bx, bw, lY, lH, P);
   const lx = bx - 22, ly = lY - 5, lr = 78;
-  const logo = cf.logo ? `<circle cx="${lx}" cy="${ly}" r="${lr + 8}" fill="#fff" stroke="${esc(cf.c2)}" stroke-width="6"/>
+  const logo = cf.logo ? `<circle cx="${lx}" cy="${ly}" r="${lr + 8}" fill="#fff" stroke="${esc(P.borde || cf.c2)}" stroke-width="6"/>
      <clipPath id="clogo"><circle cx="${lx}" cy="${ly}" r="${lr}"/></clipPath>
      <image href="${cf.logo}" x="${lx - lr}" y="${ly - lr}" width="${lr * 2}" height="${lr * 2}" clip-path="url(#clogo)" preserveAspectRatio="xMidYMid meet"/>` : "";
-  const abre = (h, extra = "") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${h}" width="${W}" height="${h}" font-family="${FONT}" font-weight="bold"${extra}>`;
-  if (opt.parte === "lista") return `${abre(H + L.D)}<g fill="${esc(cf.texto)}">${L.svg}</g></svg>`;
-  if (opt.parte === "logo") return `${abre(H)}${logo}</svg>`;
+  if (opt.parte === "lista") return `${abreSVG(H + L.D)}<g fill="${esc(P.texto)}">${L.svg}</g></svg>`;
+  if (opt.parte === "logo") return `${abreSVG()}${logo}</svg>`;
 
-  const ondas = `<g clip-path="url(#cb)" opacity=".55">
-     <path d="M${bx} ${lY + lH * .42} C ${bx + bw * .3} ${lY + lH * .30}, ${bx + bw * .6} ${lY + lH * .55}, ${bx + bw} ${lY + lH * .40} L ${bx + bw} ${lY + lH * .50} C ${bx + bw * .6} ${lY + lH * .66}, ${bx + bw * .3} ${lY + lH * .40}, ${bx} ${lY + lH * .52} Z" fill="#fff" opacity=".7"/>
-     <path d="M${bx} ${lY + lH * .70} C ${bx + bw * .35} ${lY + lH * .60}, ${bx + bw * .65} ${lY + lH * .82}, ${bx + bw} ${lY + lH * .66} L ${bx + bw} ${lY + lH * .72} C ${bx + bw * .65} ${lY + lH * .88}, ${bx + bw * .35} ${lY + lH * .66}, ${bx} ${lY + lH * .78} Z" fill="#fff" opacity=".45"/>
-     <path d="M${bx} ${tY + tH * .55} C ${bx + bw * .3} ${tY + tH * .95}, ${bx + bw * .6} ${tY + tH * .45}, ${bx + bw} ${tY + tH * .85} L ${bx + bw} ${tY + tH} L ${bx} ${tY + tH} Z" fill="#fff" opacity=".35"/>
-   </g>`;
+  let marco = "", titulo = "";
+  const nb = 170;                                   // ancho del bloque del número
+  if (modelo === "noche") {
+    marco = `<rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="18" fill="${P.panel}" fill-opacity="${P.panelOp}" stroke="${P.borde}" stroke-width="2"/>
+      <rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="18" fill="${P.panel}" fill-opacity="${P.panelOp}" stroke="${P.borde}" stroke-width="2"/>
+      <rect x="${bx + 30}" y="${lY - 3}" width="${bw - 60}" height="6" rx="3" fill="${P.acento}"/>`;
+    const tx = bx + nb + 34, max = bw - nb - 70, fs = letraQueEntra(T.texto, max, 50);
+    titulo = `<path d="M${bx + 18} ${tY}h${nb - 18}v${tH}h-${nb - 18}a18 18 0 0 1-18-18v-${tH - 36}a18 18 0 0 1 18-18z" fill="${P.acento}"/>
+      <text x="${bx + nb / 2}" y="${tY + tH / 2 + 30}" font-size="84" text-anchor="middle" fill="${P.numTxt}">${esc(T.num || "•")}</text>
+      ${txt(tx, tY + (T.serie ? 62 : tH / 2 + fs * .36), fs, P.texto, T.texto)}
+      ${T.serie ? txt(tx, tY + 108, 32, P.acento2, T.serie, ' letter-spacing="4"') : ""}`;
+  } else if (modelo === "deportivo") {
+    const k = 40;
+    marco = `<rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" fill="${P.panel}"/>
+      <rect x="${bx}" y="${lY}" width="12" height="${lH}" fill="${P.oscuro}"/>
+      <rect x="${bx}" y="${lY + lH - 10}" width="${bw}" height="10" fill="${P.acento}"/>`;
+    const tx = bx + nb + 56, max = bw - nb - 110, fs = letraQueEntra(T.texto, max, 50, 22, true);
+    titulo = `<polygon points="${bx + k},${tY} ${bx + bw},${tY} ${bx + bw - k},${tY + tH} ${bx},${tY + tH}" fill="${P.oscuro}"/>
+      <polygon points="${bx + k},${tY} ${bx + k + nb},${tY} ${bx + nb},${tY + tH} ${bx},${tY + tH}" fill="${P.acento}"/>
+      <polygon points="${bx + bw - 210},${tY + tH + 8} ${bx + bw - 10},${tY + tH + 8} ${bx + bw - 18},${tY + tH + 16} ${bx + bw - 218},${tY + tH + 16}" fill="${P.acento}"/>
+      <text x="${bx + k / 2 + nb / 2}" y="${tY + tH / 2 + 30}" font-size="86" text-anchor="middle" fill="#fff" font-style="italic">${esc(T.num || "•")}</text>
+      ${txt(tx, tY + (T.serie ? 64 : tH / 2 + fs * .36), fs, "#ffffff", T.texto, ' font-style="italic"')}
+      ${T.serie ? txt(tx, tY + 110, 32, P.acento2, T.serie, ' font-style="italic" letter-spacing="3"') : ""}`;
+  } else if (modelo === "claro") {
+    marco = `<rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="14" fill="${P.panel}" fill-opacity="${P.panelOp}" stroke="${P.borde}" stroke-width="2"/>
+      <rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="14" fill="${P.panel}" fill-opacity="${P.panelOp}" stroke="${P.borde}" stroke-width="2"/>`;
+    const tx = bx + nb + 40, max = bw - nb - 80, fs = letraQueEntra(T.texto, max, 48);
+    titulo = `<path d="M${bx + 14} ${tY}h6v${tH}h-6a14 14 0 0 1-14-14v-${tH - 28}a14 14 0 0 1 14-14z" fill="${P.acento}"/>
+      <text x="${bx + 20 + (nb - 20) / 2}" y="${tY + tH / 2 + 30}" font-size="84" text-anchor="middle" fill="${P.acento}">${esc(T.num || "•")}</text>
+      <line x1="${bx + nb + 12}" x2="${bx + nb + 12}" y1="${tY + 26}" y2="${tY + tH - 26}" stroke="${P.borde}" stroke-width="3"/>
+      ${txt(tx, tY + (T.serie ? 64 : tH / 2 + fs * .36), fs, P.texto, T.texto)}
+      ${T.serie ? txt(tx, tY + 108, 28, P.acento, T.serie, ' letter-spacing="5"') : ""}`;
+  } else {
+    marco = `<clipPath id="cb"><rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="34"/><rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="48"/></clipPath>
+      <rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="34" fill="url(#gtit)" stroke="${esc(cf.c2)}" stroke-width="4"/>
+      <rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="48" fill="url(#gbox)" stroke="${esc(cf.c2)}" stroke-width="4"/>
+      <g clip-path="url(#cb)" opacity=".55">
+       <path d="M${bx} ${lY + lH * .42} C ${bx + bw * .3} ${lY + lH * .30}, ${bx + bw * .6} ${lY + lH * .55}, ${bx + bw} ${lY + lH * .40} L ${bx + bw} ${lY + lH * .50} C ${bx + bw * .6} ${lY + lH * .66}, ${bx + bw * .3} ${lY + lH * .40}, ${bx} ${lY + lH * .52} Z" fill="#fff" opacity=".7"/>
+       <path d="M${bx} ${lY + lH * .70} C ${bx + bw * .35} ${lY + lH * .60}, ${bx + bw * .65} ${lY + lH * .82}, ${bx + bw} ${lY + lH * .66} L ${bx + bw} ${lY + lH * .72} C ${bx + bw * .65} ${lY + lH * .88}, ${bx + bw * .35} ${lY + lH * .66}, ${bx} ${lY + lH * .78} Z" fill="#fff" opacity=".45"/>
+       <path d="M${bx} ${tY + tH * .55} C ${bx + bw * .3} ${tY + tH * .95}, ${bx + bw * .6} ${tY + tH * .45}, ${bx + bw} ${tY + tH * .85} L ${bx + bw} ${tY + tH} L ${bx} ${tY + tH} Z" fill="#fff" opacity=".35"/>
+      </g>`;
+    const t1 = (T.num ? T.num + "- " : "") + T.texto, t2 = T.serie, tmax = bw - 150;
+    let tfs = 46; while (tfs > 24 && (ancho(t1, tfs) > tmax || ancho(t2, tfs) > tmax)) tfs--;
+    const tx = bx + (cf.logo ? 115 : 50), tl = t2 ? [t1, t2] : [t1];
+    const ts = tY + tH / 2 - (tl.length - 1) * tfs * 0.6 + tfs * 0.35;
+    titulo = tl.map((t, i) => txt(tx, ts + i * tfs * 1.2, tfs, cf.texto, t)).join("");
+  }
   let lista = "";
   if (opt.parte !== "base") {
     let anim = "";
     if (L.D > 0 && !opt.estatico) {
-      const T = tiempos(L.D), k = x => (x / T.dur).toFixed(4);
-      anim = `<animateTransform attributeName="transform" type="translate" dur="${T.dur}s" repeatCount="indefinite" calcMode="linear"
-        keyTimes="0;${k(T.p1)};${k(T.p1 + T.mov)};${k(T.p1 + T.mov + T.p2)};1" values="0 0;0 0;0 ${-L.D};0 ${-L.D};0 0"/>`;
+      const Tm = tiempos(L.D), k = x => (x / Tm.dur).toFixed(4);
+      anim = `<animateTransform attributeName="transform" type="translate" dur="${Tm.dur}s" repeatCount="indefinite" calcMode="linear"
+        keyTimes="0;${k(Tm.p1)};${k(Tm.p1 + Tm.mov)};${k(Tm.p1 + Tm.mov + Tm.p2)};1" values="0 0;0 0;0 ${-L.D};0 ${-L.D};0 0"/>`;
     }
-    lista = `<clipPath id="clist"><rect x="${bx + 3}" y="${lY + 3}" width="${bw - 6}" height="${lH - 6}" rx="46"/></clipPath>
-      <g clip-path="url(#clist)"><g fill="${esc(cf.texto)}">${anim}${L.svg}</g></g>`;
+    const r = P.rx ? P.rx - 2 : 0;
+    lista = `<clipPath id="clist"><rect x="${bx + 3}" y="${lY + 3}" width="${bw - 6}" height="${lH - 6}" rx="${r}"/></clipPath>
+      <g clip-path="url(#clist)"><g fill="${esc(P.texto)}">${anim}${L.svg}</g></g>`;
   }
-
-  return `${abre(H)}${defs}
-  <clipPath id="cb"><rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="34"/><rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="48"/></clipPath>
-  ${bg}
-  <rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="34" fill="url(#gtit)" stroke="${esc(cf.c2)}" stroke-width="4"/>
-  <rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="48" fill="url(#gbox)" stroke="${esc(cf.c2)}" stroke-width="4"/>
-  ${ondas}
-  <g fill="${esc(cf.texto)}">${tituloSVG}</g>
-  ${lista}
-  ${opt.parte === "base" ? "" : logo}
-</svg>`;
+  return `${abreSVG()}${defs}${bg}${marco}${titulo}${lista}${opt.parte === "base" ? "" : logo}</svg>`;
 }
+
+/* ---------- Zócalo (franja de abajo con la carrera que se corre) ---------- */
+function infoCarrera(c) {
+  const p = prueba(c.pruebaId) || {}, T = partesTitulo(c);
+  const n = c.lanes.filter(l => l.p || l.c).length;
+  const base = { num: T.num, serie: T.serie, n, evento: U(S.cfg.evento || "") };
+  if (p.titulo || !p.cat) return { ...base, cat: U(p.titulo || T.texto), chips: [] };     // título de la planilla, tal cual
+  const dist = p.dist ? U(p.dist) + " M" : "";
+  return { ...base, cat: U(p.cat), rama: U(sexoTxt(p.sexo)), chips: [U(p.bote), dist].filter(Boolean) };
+}
+function svgZocalo(c, opt = {}) { const m = opt.modelo || S.cfg.zocalo || "barra"; return unico(svgZocaloBase(c, opt), "z" + m) }
+function svgZocaloBase(c, opt = {}) {
+  const cf = S.cfg, modelo = opt.modelo || cf.zocalo || "barra";
+  const bg = fondoSVG(), defs = defsSVG();
+  if (!c || opt.oculto) return `${abreSVG()}${defs}${bg}</svg>`;
+  const I = infoCarrera(c);
+  const linea1 = [I.cat, I.rama].filter(Boolean).join(" ");
+  const detalles = [...I.chips, I.serie, I.n ? I.n + (I.n === 1 ? " EMBARCACIÓN" : " EMBARCACIONES") : ""].filter(Boolean);
+  const x0 = 110, base = H - 70;
+  let z = "";
+  if (modelo === "cinta") {
+    const P = paleta("deportivo"), h1 = 92, h2 = 58, k = 28, nbw = 190;
+    const fs1 = letraQueEntra(linea1, 1300, 50, 26, true), d = detalles.join("  ·  "), fs2 = letraQueEntra(d, 1300, 30, 18);
+    const w1 = Math.max(600, ancho(linea1, fs1) + 110), w2 = Math.max(420, ancho(d, fs2) + 90);
+    const y1 = base - h1 - h2 - 8, y2 = base - h2, xa = x0 + nbw - 10;
+    z = `<polygon points="${x0 + k},${y1} ${x0 + nbw + k},${y1} ${x0 + nbw - k},${base} ${x0 - k},${base}" fill="${P.acento}"/>
+      <text x="${x0 + nbw / 2}" y="${y1 + (h1 + h2 + 8) / 2 + 34}" font-size="96" text-anchor="middle" fill="#fff" font-style="italic">${esc(I.num || "•")}</text>
+      <polygon points="${xa + k},${y1} ${xa + w1 + k},${y1} ${xa + w1},${y1 + h1} ${xa},${y1 + h1}" fill="${P.oscuro}"/>
+      ${txt(xa + 46, y1 + h1 / 2 + fs1 * .36, fs1, "#fff", linea1, ' font-style="italic"')}
+      <polygon points="${xa - 10},${y2} ${xa + w2},${y2} ${xa + w2 - 12},${base} ${xa - 22},${base}" fill="#ffffff"/>
+      ${txt(xa + 30, y2 + h2 / 2 + fs2 * .36, fs2, P.oscuro, d, ' letter-spacing="1"')}
+      <polygon points="${xa + w1 + k + 14},${y1} ${xa + w1 + k + 30},${y1} ${xa + w1 + 16},${y1 + h1} ${xa + w1},${y1 + h1}" fill="${P.acento}"/>
+      ${I.evento ? txt(xa + 46, y1 - 14, 22, "#ffffff", I.evento, ' letter-spacing="2" stroke="#1d3557" stroke-width="4" paint-order="stroke"') : ""}`;
+  } else if (modelo === "vidrio") {
+    const P = paleta("noche"), h = 170, y = base - h, r = 62;
+    const fs1 = letraQueEntra(linea1, 1250, 50, 26);
+    const chips = detalles.map(t => ({ t, w: ancho(t, 26) + 40 }));
+    const anchoChips = chips.reduce((a, ch) => a + ch.w + 14, 0);
+    const w = Math.min(1700, Math.max(760, 200 + Math.max(ancho(linea1, fs1), anchoChips) + 60));
+    let cx = x0 + 190;
+    const chipsSVG = chips.map((ch, i) => { const s = `<rect x="${cx}" y="${y + 100}" width="${ch.w}" height="44" rx="22" fill="${i === chips.length - 1 && I.n ? "none" : P.acento}" fill-opacity="${i === chips.length - 1 && I.n ? 0 : .18}" stroke="${P.acento}" stroke-width="2"/>
+        ${txt(cx + ch.w / 2, y + 131, 26, i === chips.length - 1 && I.n ? "#cfe9f7" : P.acento, ch.t, ' text-anchor="middle" letter-spacing="1"')}`; cx += ch.w + 14; return s }).join("");
+    z = `<rect x="${x0}" y="${y}" width="${w}" height="${h}" rx="26" fill="${P.panel}" fill-opacity=".9" stroke="${P.acento}" stroke-opacity=".6" stroke-width="2"/>
+      <rect x="${x0 + 26}" y="${y + h - 4}" width="${w - 52}" height="4" rx="2" fill="${P.acento}"/>
+      <circle cx="${x0 + 92}" cy="${y + h / 2}" r="${r}" fill="${P.acento}"/>
+      <text x="${x0 + 92}" y="${y + h / 2 + 26}" font-size="${(I.num || "").length > 2 ? 58 : 74}" text-anchor="middle" fill="${P.panel}">${esc(I.num || "•")}</text>
+      ${txt(x0 + 190, y + 74, fs1, "#fff", linea1)}
+      ${chipsSVG}
+      ${I.evento ? txt(x0 + w - 28, y - 16, 22, "#ffffff", I.evento, ' text-anchor="end" letter-spacing="2" stroke="#0b1a2c" stroke-width="5" paint-order="stroke"') : ""}`;
+  } else if (modelo === "minimal") {
+    const P = paleta("claro"), h = 150, y = base - h;
+    const fs1 = letraQueEntra(linea1, 1250, 50, 26), d = detalles.join("   ·   "), fs2 = letraQueEntra(d, 1250, 28, 18);
+    const w = Math.min(1700, Math.max(700, 210 + Math.max(ancho(linea1, fs1), ancho(d, fs2)) + 60));
+    z = `<rect x="${x0}" y="${y}" width="${w}" height="${h}" rx="10" fill="#ffffff" fill-opacity=".97"/>
+      <path d="M${x0 + 10} ${y}h8v${h}h-8a10 10 0 0 1-10-10v-${h - 20}a10 10 0 0 1 10-10z" fill="${P.acento}"/>
+      <text x="${x0 + 105}" y="${y + h / 2 + 30}" font-size="${(I.num || "").length > 2 ? 64 : 84}" text-anchor="middle" fill="${P.acento}">${esc(I.num || "•")}</text>
+      <line x1="${x0 + 188}" x2="${x0 + 188}" y1="${y + 28}" y2="${y + h - 28}" stroke="#d5dbe1" stroke-width="3"/>
+      ${txt(x0 + 212, y + 70, fs1, P.texto, linea1)}
+      ${txt(x0 + 212, y + 118, fs2, P.acento2, d, ' letter-spacing="2"')}
+      <rect x="${x0 + 212}" y="${y + h - 8}" width="${Math.min(260, w - 240)}" height="8" fill="${P.acento}"/>
+      ${I.evento ? txt(x0 + 4, y - 16, 22, "#ffffff", I.evento, ' letter-spacing="2" stroke="#1f2933" stroke-width="5" paint-order="stroke"') : ""}`;
+  } else {   // barra (combina con el cartel "Agua")
+    const s = 170, y = base - s, h1 = 104, h2 = 58;
+    const fs1 = letraQueEntra(linea1, 1250, 54, 26, false), d = detalles.join("  ·  "), fs2 = letraQueEntra(d, 1250, 30, 18);
+    const w1 = Math.max(560, ancho(linea1, fs1) + 90), w2 = Math.max(380, ancho(d, fs2) + 70), xa = x0 + s + 12;
+    z = `<rect x="${x0}" y="${y}" width="${s}" height="${s}" rx="20" fill="url(#gnum)" stroke="#fff" stroke-opacity=".7" stroke-width="3"/>
+      <text x="${x0 + s / 2}" y="${y + s / 2 + 34}" font-size="${(I.num || "").length > 2 ? 72 : 96}" text-anchor="middle" fill="#fff">${esc(I.num || "•")}</text>
+      <rect x="${xa}" y="${y}" width="${w1}" height="${h1}" rx="18" fill="url(#gtit)" stroke="${esc(cf.c2)}" stroke-width="3"/>
+      ${txt(xa + 40, y + h1 / 2 + fs1 * .36, fs1, cf.texto, linea1)}
+      <rect x="${xa}" y="${base - h2}" width="${w2}" height="${h2}" rx="14" fill="${esc(cf.cNum)}"/>
+      ${txt(xa + 34, base - h2 / 2 + fs2 * .36, fs2, "#fff", d, ' letter-spacing="1"')}
+      ${I.evento ? `<rect x="${xa}" y="${y - 50}" width="${ancho(I.evento, 22) + I.evento.length + 44}" height="40" rx="10" fill="#ffffff" fill-opacity=".92"/>${txt(xa + 20, y - 23, 22, cf.cNum, I.evento, ' letter-spacing="1"')}` : ""}`;
+  }
+  // entra deslizándose desde la izquierda (en la pantalla en vivo)
+  const anim = opt.estatico ? "" : `<animateTransform attributeName="transform" type="translate" values="-1900 0;0 0" keyTimes="0;1" dur=".7s" calcMode="spline" keySplines=".2 .8 .2 1" fill="freeze"/>`;
+  return `${abreSVG()}${defs}${bg}<g>${anim}${z}</g></svg>`;
+}
+// lo que va al aire: cartel o zócalo
+const svgVista = (c, opt = {}) => (opt.vista || S.vista) === "zocalo" ? svgZocalo(c, opt) : svgCartel(c, opt);
 
 const MAX_CANCHAS = 60;
 function geometria() {
@@ -799,11 +952,11 @@ function offsetEn(t, D) {
   if (t < T.p1 + T.mov + T.p2) return D;
   return D * (1 - (t - T.p1 - T.mov - T.p2) / T.back);
 }
-function infoLista(c) { if (!c) return { D: 0 }; const g = geometria(); return listaDe(c, g.bx, g.bw, g.lY, g.lH) }
+function infoLista(c) { if (!c) return { D: 0 }; const g = geometria(); return listaDe(c, g.bx, g.bw, g.lY, g.lH, paleta(S.cfg.modelo)) }
 
-function listaDe(c, bx, bw, lY, lH) {
+function listaDe(c, bx, bw, lY, lH, P = paleta(S.cfg.modelo)) {
   const cf = S.cfg, vis = Math.max(3, +cf.visibles || 10);
-  if (cf.estilo !== "linea") return escalonadoSVG(c, bx, bw, lY, lH, vis);
+  if (cf.estilo !== "linea") return escalonadoSVG(c, bx, bw, lY, lH, vis, P);
   const max = bw - 100, padT = 50, padB = 40, avail = lH - padT - padB;
   const top = +cf.font || 40, filled = c.lanes.slice(0, cf.canchas).filter(l => l.p || l.c || cf.vacias).length;
   let fs, lines, lh, D = 0;
@@ -821,7 +974,7 @@ function listaDe(c, bx, bw, lY, lH) {
 }
 
 // Cada cancha en un bloque: número (recuadro) · competidor(es) · institución, de arriba hacia abajo
-function escalonadoSVG(c, bx, bw, lY, lH, vis) {
+function escalonadoSVG(c, bx, bw, lY, lH, vis, P = paleta(S.cfg.modelo)) {
   const cf = S.cfg, padT = 34, padB = 30, avail = lH - padT - padB;
   const lanes = c.lanes.slice(0, cf.canchas).map((l, i) => ({ n: i + 1, p: U(l.p).trim(), c: U(l.c).trim() }))
     .filter(l => l.p || l.c || cf.vacias);
@@ -863,26 +1016,35 @@ function escalonadoSVG(c, bx, bw, lY, lH, vis) {
     const contenido = b.comps.length * fs * 1.12 + (b.c ? fc * 1.18 : 0);
     let ty = cy - contenido / 2;
     const bh = Math.min(h - 8, fs * 1.55);
-    out += `<rect x="${xNum}" y="${cy - bh / 2}" width="${bw0}" height="${bh}" rx="${bh * .22}" fill="${esc(cf.cNum)}"/>
-      <text x="${xNum + bw0 / 2}" y="${cy + fs * .36}" font-size="${fs * (b.n > 9 ? .9 : 1.05)}" text-anchor="middle" fill="#fff">${b.n}</text>`;
-    b.comps.forEach(t => { ty += fs * 1.0; out += `<text x="${xTxt}" y="${ty}" font-size="${fs}" fill="${esc(cf.texto)}"${ajustar(t, fs)}>${esc(t)}</text>`; ty += fs * .12 });
-    if (b.c) { ty += fc * 1.08; out += `<text x="${xTxt}" y="${ty}" font-size="${fc}" fill="${esc(cf.cClub)}"${ajustar(b.c, fc)}>${esc(b.c)}</text>` }
-    if (!b.comps.length && !b.c) out += `<text x="${xTxt}" y="${cy + fs * .36}" font-size="${fs}" fill="${esc(cf.texto)}" opacity=".35">—</text>`;
+    if (P.zebra && i % 2 === 0) out += `<rect x="${bx + 12}" y="${y}" width="${bw - 12}" height="${h}" fill="${P.zebra}"/>`;
+    out += badgeNum(P, b.n, xNum, cy, bw0, bh, fs);
+    const it = P.m === "deportivo" ? ' font-style="italic"' : "";
+    b.comps.forEach(t => { ty += fs * 1.0; out += `<text x="${xTxt}" y="${ty}" font-size="${fs}" fill="${esc(P.texto)}"${it}${ajustar(t, fs)}>${esc(t)}</text>`; ty += fs * .12 });
+    if (b.c) { ty += fc * 1.08; out += `<text x="${xTxt}" y="${ty}" font-size="${fc}" fill="${esc(P.club)}"${ajustar(b.c, fc)}>${esc(b.c)}</text>` }
+    if (!b.comps.length && !b.c) out += `<text x="${xTxt}" y="${cy + fs * .36}" font-size="${fs}" fill="${esc(P.texto)}" opacity=".35">—</text>`;
     y += h;
-    if (i < blocks.length - 1) out += `<line x1="${xNum}" x2="${bx + bw - 34}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".75" stroke-width="2"/>`;
+    if (i < blocks.length - 1 && P.sepOp) out += `<line x1="${xNum}" x2="${bx + bw - 34}" y1="${y}" y2="${y}" stroke="${P.sep}" stroke-opacity="${P.sepOp}" stroke-width="2"/>`;
   });
   const D = desplaza ? Math.max(0, Math.ceil(y - lY - padT - avail)) : 0;
   return { svg: out, D, n: lanes.length };
 }
 
+// número de cancha según el modelo
+function badgeNum(P, n, x, cy, w, h, fs) {
+  const t = col => `<text x="${x + w / 2}" y="${cy + fs * .36}" font-size="${fs * (n > 9 ? .9 : 1.05)}" text-anchor="middle" fill="${col}">${n}</text>`;
+  if (P.m === "noche") return `<circle cx="${x + w / 2}" cy="${cy}" r="${Math.min(w, h) / 2}" fill="${P.num}"/>` + t(P.numTxt);
+  if (P.m === "deportivo") { const k = h * .22; return `<polygon points="${x + k},${cy - h / 2} ${x + w + k},${cy - h / 2} ${x + w - k},${cy + h / 2} ${x - k},${cy + h / 2}" fill="${P.num}"/>` + t(P.numTxt) }
+  if (P.m === "claro") return `<text x="${x + w / 2}" y="${cy + fs * .4}" font-size="${fs * (n > 9 ? 1.05 : 1.3)}" text-anchor="middle" fill="${P.numTxt}">${n}</text><line x1="${x + w + 6}" x2="${x + w + 6}" y1="${cy - h / 2 + 4}" y2="${cy + h / 2 - 4}" stroke="${P.numTxt}" stroke-width="3"/>`;
+  return `<rect x="${x}" y="${cy - h / 2}" width="${w}" height="${h}" rx="${h * .22}" fill="${P.num}"/>` + t(P.numTxt);
+}
 function imagenSVG(svg) {
   return new Promise((ok, err) => {
     const img = new Image(), url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
     img.onload = () => { URL.revokeObjectURL(url); ok(img) }; img.onerror = err; img.src = url;
   });
 }
-async function pngDe(c) {
-  const img = await imagenSVG(svgCartel(c, { estatico: true }));
+async function pngDe(c, vista) {
+  const img = await imagenSVG(svgVista(c, { estatico: true, vista }));
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   cv.getContext("2d").drawImage(img, 0, 0, W, H);
   return new Promise(ok => cv.toBlob(ok, "image/png"));
@@ -899,7 +1061,7 @@ async function videoDe(c, avance) {
   const ctx = cv.getContext("2d"), g = geometria();
   const pintar = off => {
     ctx.drawImage(base, 0, 0, W, H);
-    ctx.save(); ctx.beginPath(); ctx.roundRect(g.bx + 3, g.lY + 3, g.bw - 6, g.lH - 6, 46); ctx.clip();
+    const rr = paleta(S.cfg.modelo).rx; ctx.save(); ctx.beginPath(); ctx.roundRect(g.bx + 3, g.lY + 3, g.bw - 6, g.lH - 6, rr ? rr - 2 : 0); ctx.clip();
     ctx.drawImage(lista, 0, -off, W, H + D); ctx.restore();
     ctx.drawImage(logo, 0, 0, W, H);
   };
@@ -922,15 +1084,16 @@ async function videoDe(c, avance) {
   rec.stop(); await listo;
   return { blob: new Blob(partes, { type: tipo.split(";")[0] }), ext: tipo.includes("mp4") ? "mp4" : "webm" };
 }
-function nombreArchivo(c) {
-  return `${String(numCarrera(c)).padStart(3, "0")}-${(c.serie || "serie").replace(/[^\w]+/g, "_")}.png`;
+function nombreArchivo(c, vista) {
+  return `${String(numCarrera(c)).padStart(3, "0")}-${(c.serie || "serie").replace(/[^\w]+/g, "_")}${(vista || S.vista) === "zocalo" ? "-zocalo" : ""}.png`;
 }
 
 /* ================= MODO PANTALLA ================= */
 const esPantalla = location.hash === "#pantalla";
 function pintarPantalla() {
   const c = carrera(S.aire);
-  $("#pantalla").innerHTML = svgCartel(c, { oculto: S.oculto });
+  const svg = svgVista(c, { oculto: S.oculto });
+  if (svg !== pintarPantalla.ultimo) { $("#pantalla").innerHTML = svg; pintarPantalla.ultimo = svg }
   document.body.classList.toggle("transp", S.cfg.fondo === "transparente");
 }
 function recargarEstado() {
@@ -977,6 +1140,8 @@ function iniciarEditor() {
   $("#btnPrev").onclick = () => moverAire(-1);
   $("#btnNext").onclick = () => moverAire(1);
   $("#btnOcultar").onclick = toggleOculto;
+  $("#vLista").onclick = () => ponerVista("lista");
+  $("#vZocalo").onclick = () => ponerVista("zocalo");
   $("#btnPantalla").onclick = abrirPantalla;
   $("#btnDuplicar").onclick = duplicar;
   $("#btnLimpiar").onclick = async () => { const c = carrera(S.sel); if (c && await confirmar("¿Vaciar todas las canchas de esta carrera?")) { c.lanes = lanesVacias(S.cfg.canchas); c.texto = null; pintarTodo() } };
@@ -1026,7 +1191,7 @@ function iniciarEditor() {
   };
 
   // config
-  const cfMap = { cfVisibles: "visibles", cfVel: "vel", cfPausa: "pausa", cfEstilo: "estilo", cfNum: "cNum", cfClub: "cClub", cfCanchas: "canchas", cfFondo: "fondo", cfColorFondo: "colorFondo", cfC1: "c1", cfC2: "c2", cfTexto: "texto", cfAncho: "ancho", cfOffset: "offset", cfFont: "font", cfSep: "sep", cfSM: "sM", cfSF: "sF", cfSX: "sX", cfClubes: "clubes" };
+  const cfMap = { cfEvento: "evento", cfVisibles: "visibles", cfVel: "vel", cfPausa: "pausa", cfEstilo: "estilo", cfNum: "cNum", cfClub: "cClub", cfCanchas: "canchas", cfFondo: "fondo", cfColorFondo: "colorFondo", cfC1: "c1", cfC2: "c2", cfTexto: "texto", cfAncho: "ancho", cfOffset: "offset", cfFont: "font", cfSep: "sep", cfSM: "sM", cfSF: "sF", cfSX: "sX", cfClubes: "clubes" };
   for (const [id, k] of Object.entries(cfMap)) $("#" + id).oninput = e => {
     let v = e.target.value; if (["canchas", "ancho", "offset", "font", "visibles", "vel", "pausa"].includes(k)) v = +v || 0;
     if (k === "canchas") v = Math.min(MAX_CANCHAS, Math.max(1, v));
@@ -1051,6 +1216,7 @@ function iniciarEditor() {
     else if (!enCampo && (e.key === "ArrowRight" || e.key === "PageDown")) { e.preventDefault(); moverAire(1) }
     else if (!enCampo && (e.key === "ArrowLeft" || e.key === "PageUp")) { e.preventDefault(); moverAire(-1) }
     else if (!enCampo && (e.key === "o" || e.key === "O")) toggleOculto();
+    else if (!enCampo && (e.key === "z" || e.key === "Z")) ponerVista(S.vista === "zocalo" ? "lista" : "zocalo");
   });
   window.addEventListener("storage", e => { if (e.key === KEY) { recargarEstado(); pintarTodo(true) } });
 
@@ -1155,11 +1321,14 @@ function pintarLista() {
 function pintarPreview() {
   const c = carrera(S.sel);
   const inf = infoLista(c);
-  $("#btnVideo").hidden = !(inf.D > 0);
-  $("#scrollInfo").hidden = !(inf.D > 0);
+  const zoc = S.vista === "zocalo";
+  $("#btnVideo").hidden = !(inf.D > 0) || zoc;
+  $("#scrollInfo").hidden = !(inf.D > 0) || zoc;
   if (inf.D > 0) { const T = tiempos(inf.D); $("#scrollInfo").innerHTML = `Hay <b>${inf.n} canchas</b> y se ven ${S.cfg.visibles} a la vez: en la pantalla la lista <b>sube sola</b> y vuelve a empezar (cada vuelta dura ${Math.round(T.dur)} s). La imagen PNG muestra el comienzo de la lista.` }
-  $("#preview").innerHTML = svgCartel(c);
-  if ($("#v-config").classList.contains("on")) $("#preview2").innerHTML = svgCartel(c || ordenadas()[0] || ejemplo());
+  $("#preview").innerHTML = svgVista(c, { estatico: zoc });
+  $("#prevTit").textContent = zoc ? "Vista previa del zócalo" : "Vista previa (la que estás editando)";
+  $("#btnPNG2").textContent = zoc ? "⬇ Descargar el zócalo (PNG 1920×1080)" : "⬇ Descargar esta imagen (PNG 1920×1080)";
+  if ($("#v-config").classList.contains("on")) { $("#preview2").innerHTML = svgVista(c || ordenadas()[0] || ejemplo(), { estatico: true }); pintarGalerias() }
 }
 function ejemplo() {
   return { pruebaId: S.pruebas[0]?.id, serie: "Serie 1", lanes: [{ p: "APELLIDO NOMBRE/APELLIDO NOMBRE", c: "CLUB DE EJEMPLO" }, { p: "APELLIDO NOMBRE", c: "OTRO CLUB" }] };
@@ -1171,7 +1340,9 @@ function pintarAire() {
   $("#liveBadge").textContent = S.oculto ? "OCULTO" : "AL AIRE";
   $("#liveTxt").textContent = c ? `${tituloCarrera(c)} · ${c.serie || ""}` : "nada";
   $("#btnOcultar").textContent = S.oculto ? "Mostrar" : "Ocultar";
+  $("#vLista").classList.toggle("on", S.vista !== "zocalo"); $("#vZocalo").classList.toggle("on", S.vista === "zocalo");
 }
+function ponerVista(v) { S.vista = v; S.oculto = false; guardar(true); pintarAire(); pintarPreview(); toast(v === "zocalo" ? "En pantalla: zócalo" : "En pantalla: canchas") }
 
 function pintarDatalists() {
   const clubes = new Set(S.cfg.clubes.split("\n").map(s => s.trim()).filter(Boolean));
@@ -1828,10 +1999,20 @@ function pintarPruebas() {
 }
 
 /* ---- configuración ---- */
+function pintarGalerias() {
+  const c = carrera(S.sel) || carrera(S.aire) || ordenadas()[0] || ejemplo();
+  const hacer = (id, modelos, clave, fn) => {
+    $(id).innerHTML = Object.entries(modelos).map(([k, nom]) => `<button data-m="${k}" class="${S.cfg[clave] === k ? "on" : ""}" aria-pressed="${S.cfg[clave] === k}"><div class="mini">${fn(c, { modelo: k, estatico: true })}</div>${esc(nom)}</button>`).join("");
+    $(id).querySelectorAll("button").forEach(b => b.onclick = () => { S.cfg[clave] = b.dataset.m; if (clave === "zocalo") S.vista = "zocalo"; if (clave === "modelo") S.vista = "lista"; cambio(true); pintarGalerias() });
+  };
+  hacer("#galCartel", MODELOS_CARTEL, "modelo", svgCartel);
+  hacer("#galZocalo", MODELOS_ZOCALO, "zocalo", svgZocalo);
+}
 function pintarConfig() {
+  pintarGalerias();
   const cf = S.cfg;
   const set = (id, v) => $("#" + id).value = v;
-  set("cfVisibles", cf.visibles); set("cfVel", cf.vel); set("cfPausa", cf.pausa);
+  set("cfEvento", cf.evento); set("cfVisibles", cf.visibles); set("cfVel", cf.vel); set("cfPausa", cf.pausa);
   set("cfEstilo", cf.estilo); set("cfNum", cf.cNum); set("cfClub", cf.cClub);
   set("cfCanchas", cf.canchas); set("cfFondo", cf.fondo); set("cfColorFondo", cf.colorFondo); set("cfC1", cf.c1); set("cfC2", cf.c2);
   set("cfTexto", cf.texto); set("cfAncho", cf.ancho); set("cfOffset", cf.offset); set("cfFont", cf.font); set("cfSep", cf.sep);
