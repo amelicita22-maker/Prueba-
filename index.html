@@ -62,6 +62,7 @@ aside .top{padding:8px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px sol
 .item .t{flex:1;min-width:0}
 .item .t b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .t small{color:var(--muted)}
+.item .t .dia{color:var(--txt);font-weight:600}
 .item .n{font-size:11px;color:var(--muted)}
 section.view{flex:1;overflow:auto;padding:12px;display:none}
 section.view.on{display:block}
@@ -1491,7 +1492,7 @@ function pintarLista() {
   $("#lista").innerHTML = l.length ? l.map(c => {
     const p = prueba(c.pruebaId); const n = c.lanes.filter(x => x.p || x.c).length;
     return `<div class="item ${c.id === S.sel ? "sel" : ""} ${c.id === S.aire ? "live" : ""}" data-id="${c.id}">
-      <div class="t"><b>${esc(tituloCarrera(c) || "(sin prueba)")}</b><small>${c.dia ? `<b>${esc(c.dia)}</b> · ` : ""}${esc(c.serie || "—")}</small></div>
+      <div class="t"><b>${esc(tituloCarrera(c) || "(sin prueba)")}</b><small>${c.dia ? `<span class="dia">${esc(c.dia)}</span> · ` : ""}${esc(c.serie || "—")}</small></div>
       <span class="n">${n} 🛶</span>
       <button class="sm" data-aire="${c.id}" title="Mandar al aire">▶</button></div>`;
   }).join("") : `<p class="help" style="padding:10px">${S.carreras.length ? "Nada coincide con la búsqueda." : "Todavía no hay carreras. Tocá <b>+ Serie</b> para empezar."}</p>`;
