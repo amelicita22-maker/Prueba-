@@ -119,6 +119,13 @@ body.pantalla header,body.pantalla main{display:none}
 #pantalla{display:none}
 body.pantalla #pantalla{display:block;position:fixed;inset:0}
 #pantalla svg{width:100%;height:100%;display:block}
+#pantalla > div{position:absolute;inset:0}
+#pCont{transition:opacity .45s ease,transform .45s ease}
+#pCont.fuera{opacity:0;transform:translateY(30px)}
+@media (prefers-reduced-motion:reduce){#pCont{transition:none}}
+.btnGrilla{font-weight:700;min-width:150px}
+.btnGrilla.sacar{background:#5a2523;border-color:var(--bad)}
+.btnGrilla.poner{background:#1d6b45;border-color:var(--ok)}
 body.pantalla.transp{background:transparent}
 @media (max-width:800px){
   main{flex-direction:column;height:auto}
@@ -147,7 +154,7 @@ body.pantalla.transp{background:transparent}
     <div class="seg" role="group" aria-label="Qué se muestra en pantalla">
       <button id="vLista" title="Mostrar la lista de canchas">Canchas</button><button id="vZocalo" title="Mostrar el zócalo con la carrera (tecla Z)">Zócalo</button>
     </div>
-    <button id="btnOcultar" title="Ocultar/mostrar el cartel (tecla O)">Ocultar</button>
+    <button id="btnOcultar" class="btnGrilla sacar" title="Sacar o poner la grilla en la pantalla (tecla G u O)">⏏ Sacar grilla</button>
     <button id="btnPantalla" class="pri" title="Abre la ventana que se captura en OBS">📺 Abrir pantalla</button>
   </div>
 </header>
@@ -287,6 +294,7 @@ CLUB DE REGATAS BARADERO
         </table></details>
         <div class="row" style="margin-top:10px">
           <button class="pri" id="btnAlAire" title="Mandar esta carrera a la pantalla (F2)">▶ Mandar al aire</button>
+          <button id="btnGrilla2" class="btnGrilla sacar" title="Sacar o poner la grilla en la pantalla (tecla G)">⏏ Sacar grilla</button>
           <button id="btnDuplicar">Duplicar</button>
           <button id="btnLimpiar">Vaciar canchas</button>
           <button id="btnPNG">⬇ Descargar imagen</button>
@@ -298,7 +306,7 @@ CLUB DE REGATAS BARADERO
           <span class="kbd">Ctrl</span>+<span class="kbd">Enter</span> nueva serie ·
           <span class="kbd">F2</span> mandar al aire ·
           <span class="kbd">←</span><span class="kbd">→</span> anterior/siguiente al aire (fuera de los casilleros) ·
-          <span class="kbd">O</span> ocultar cartel.
+          <span class="kbd">G</span> sacar/poner la grilla.
           Todo se guarda solo.
         </p>
       </div>
@@ -447,7 +455,7 @@ CLUB DE REGATAS BARADERO
   </section>
 </main>
 
-<div id="pantalla"></div>
+<div id="pantalla"><div id="pFondo"></div><div id="pCont"></div></div>
 <div class="toast" id="toast"></div>
 <div id="dlg" class="dlg" hidden><div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="dlgMsg">
   <p id="dlgMsg"></p><input id="dlgIn" hidden>
@@ -877,7 +885,7 @@ const unico = (svg, suf) => svg.replace(/(id="|url\(#)(cielo|gbox|gtit|gnum|ghum
 function svgCartel(c, opt = {}) { const m = opt.modelo || S.cfg.modelo || "agua"; return unico(svgCartelBase(c, opt), "c" + m) }
 function svgCartelBase(c, opt = {}) {
   const cf = S.cfg, modelo = MODELOS_CARTEL[opt.modelo || cf.modelo] ? (opt.modelo || cf.modelo) : "agua", P = paleta(modelo);
-  const bg = fondoSVG(), defs = defsSVG();
+  const bg = opt.sinFondo ? "" : fondoSVG(), defs = defsSVG();
   if (!c || opt.oculto) return `${abreSVG()}${defs}${bg}</svg>`;
   const { bw, bx, lY, lH } = geometria(), tY = 52, tH = 135;
   const T = partesTitulo(c);
@@ -976,7 +984,7 @@ function infoCarrera(c) {
 function svgZocalo(c, opt = {}) { const m = opt.modelo || S.cfg.zocalo || "barra"; return unico(svgZocaloBase(c, opt), "z" + m) }
 function svgZocaloBase(c, opt = {}) {
   const cf = S.cfg, modelo = MODELOS_ZOCALO[opt.modelo || cf.zocalo] ? (opt.modelo || cf.zocalo) : "barra";
-  const bg = fondoSVG(), defs = defsSVG();
+  const bg = opt.sinFondo ? "" : fondoSVG(), defs = defsSVG();
   if (!c || opt.oculto) return `${abreSVG()}${defs}${bg}</svg>`;
   const I = infoCarrera(c);
   const linea1 = [I.cat, I.rama].filter(Boolean).join(" ");
@@ -1255,8 +1263,10 @@ const esPantalla = location.hash === "#pantalla" || /\/pantalla$/.test(location.
 const enServidorLocal = /^https?:$/.test(location.protocol) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 function pintarPantalla() {
   const c = carrera(S.aire);
-  const svg = svgVista(c, { oculto: S.oculto });
-  if (svg !== pintarPantalla.ultimo) { $("#pantalla").innerHTML = svg; pintarPantalla.ultimo = svg }
+  const fondo = svgVista(c, { oculto: true }), cont = c ? svgVista(c, { sinFondo: true }) : "";
+  if (fondo !== pintarPantalla.ultFondo) { $("#pFondo").innerHTML = fondo; pintarPantalla.ultFondo = fondo }
+  if (cont !== pintarPantalla.ultimo) { $("#pCont").innerHTML = cont; pintarPantalla.ultimo = cont }
+  $("#pCont").classList.toggle("fuera", !!S.oculto || !c);
   document.body.classList.toggle("transp", S.cfg.fondo === "transparente");
 }
 function recargarEstado() {
@@ -1316,7 +1326,7 @@ function iniciarEditor() {
   $("#btnAlAire").onclick = () => { if (S.sel) alAire(S.sel) };
   $("#btnPrev").onclick = () => moverAire(-1);
   $("#btnNext").onclick = () => moverAire(1);
-  $("#btnOcultar").onclick = toggleOculto;
+  $("#btnOcultar").onclick = $("#btnGrilla2").onclick = toggleOculto;
   $("#vLista").onclick = () => ponerVista("lista");
   $("#vZocalo").onclick = () => ponerVista("zocalo");
   $("#btnPantalla").onclick = abrirPantalla;
@@ -1392,7 +1402,7 @@ function iniciarEditor() {
     else if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); nuevaSerie() }
     else if (!enCampo && (e.key === "ArrowRight" || e.key === "PageDown")) { e.preventDefault(); moverAire(1) }
     else if (!enCampo && (e.key === "ArrowLeft" || e.key === "PageUp")) { e.preventDefault(); moverAire(-1) }
-    else if (!enCampo && (e.key === "o" || e.key === "O")) toggleOculto();
+    else if (!enCampo && /^[oOgG]$/.test(e.key)) toggleOculto();
     else if (!enCampo && (e.key === "z" || e.key === "Z")) ponerVista(S.vista === "zocalo" ? "lista" : "zocalo");
   });
   window.addEventListener("storage", e => { if (e.key === KEY) { recargarEstado(); pintarTodo(true) } });
@@ -1523,7 +1533,12 @@ function pintarAire() {
   $("#liveBadge").classList.toggle("off", !c || S.oculto);
   $("#liveBadge").textContent = S.oculto ? "OCULTO" : "AL AIRE";
   $("#liveTxt").textContent = c ? `${tituloCarrera(c)} · ${c.serie || ""}` : "nada";
-  $("#btnOcultar").textContent = S.oculto ? "Mostrar" : "Ocultar";
+  const que = S.vista === "zocalo" ? "zócalo" : "grilla";
+  for (const b of [$("#btnOcultar"), $("#btnGrilla2")]) {
+    b.textContent = S.oculto ? `▶ Poner ${que}` : `⏏ Sacar ${que}`;
+    b.classList.toggle("poner", !!S.oculto); b.classList.toggle("sacar", !S.oculto);
+    b.setAttribute("aria-pressed", String(!S.oculto));
+  }
   $("#vLista").classList.toggle("on", S.vista !== "zocalo"); $("#vZocalo").classList.toggle("on", S.vista === "zocalo");
 }
 function ponerVista(v) { S.vista = v; S.oculto = false; guardar(true); pintarAire(); pintarPreview(); toast(v === "zocalo" ? "En pantalla: zócalo" : "En pantalla: canchas") }
@@ -1586,7 +1601,11 @@ function moverAire(d) {
   i = i < 0 ? 0 : Math.min(l.length - 1, Math.max(0, i + d));
   S.aire = l[i].id; S.sel = l[i].id; S.oculto = false; guardar(true); pintarTodo();
 }
-function toggleOculto() { S.oculto = !S.oculto; guardar(true); pintarAire() }
+function toggleOculto() {
+  S.oculto = !S.oculto; guardar(true); pintarAire();
+  const que = S.vista === "zocalo" ? "Zócalo" : "Grilla";
+  toast(S.oculto ? `${que} fuera de pantalla` : `${que} en pantalla`);
+}
 function abrirPantalla() {
   const w = window.open(location.href.split("#")[0] + "#pantalla", "pantalla_canchas", "width=1280,height=720");
   if (!w) aviso("No se pudo abrir la ventana de transmisión.\n\nSi estás en el link de prueba: desde ahí no se puede, usá el programa (.exe) o el archivo carga-canchas.html abierto en Chrome.\nSi estás en Chrome o Edge: permití las ventanas emergentes para esta página (ícono a la derecha de la barra de direcciones).");
