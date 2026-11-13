@@ -62,6 +62,9 @@ aside .top{padding:8px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px sol
 .item .t{flex:1;min-width:0}
 .item .t b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .t small{color:var(--muted)}
+.sepDia{position:sticky;top:0;z-index:1;background:#0b2540;color:#ffd166;font-weight:800;letter-spacing:.12em;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px}
+#filtroDia{width:100%}
+#filtroDia button{flex:1;padding:4px 6px;font-size:12px}
 .item .t .dia{color:var(--txt);font-weight:600}
 .item .n{font-size:11px;color:var(--muted)}
 section.view{flex:1;overflow:auto;padding:12px;display:none}
@@ -120,9 +123,22 @@ body.pantalla header,body.pantalla main{display:none}
 body.pantalla #pantalla{display:block;position:fixed;inset:0}
 #pantalla svg{width:100%;height:100%;display:block}
 #pantalla > div{position:absolute;inset:0}
-#pCont{transition:opacity .45s ease,transform .45s ease}
-#pCont.fuera{opacity:0;transform:translateY(30px)}
-@media (prefers-reduced-motion:reduce){#pCont{transition:none}}
+.efx{transition:opacity var(--dur,.6s) ease,transform var(--dur,.6s) cubic-bezier(.2,.8,.2,1),clip-path var(--dur,.6s) ease,filter var(--dur,.6s) ease}
+.efx.ef-fundido.fuera{opacity:0}
+.efx.ef-abajo.fuera{transform:translateY(105%)}
+.efx.ef-izquierda.fuera{transform:translateX(-105%)}
+.efx.ef-zoom.fuera{opacity:0;transform:scale(.5)}
+.efx.ef-cortina{clip-path:inset(0 0 0 0)}
+.efx.ef-cortina.fuera{clip-path:inset(0 100% 0 0)}
+.efx.ef-persiana{clip-path:inset(0 0 0 0)}
+.efx.ef-persiana.fuera{clip-path:inset(50% 0 50% 0)}
+.efx.ef-giro{transform-origin:50% 100%}
+.efx.ef-giro.fuera{transform:perspective(1400px) rotateX(-92deg);opacity:0}
+.efx.ef-desenfoque.fuera{opacity:0;filter:blur(26px)}
+.efx.ef-corte{transition:none}
+.efx.ef-corte.fuera{opacity:0}
+.preview .capa{position:absolute;inset:0}
+@media (prefers-reduced-motion:reduce){.efx{transition:none}}
 .btnGrilla{font-weight:700;min-width:150px}
 .btnGrilla.sacar{background:#5a2523;border-color:var(--bad)}
 .btnGrilla.poner{background:#1d6b45;border-color:var(--ok)}
@@ -166,6 +182,7 @@ body.pantalla.transp{background:transparent}
       <button id="btnNuevaPrueba" title="Serie 1 de la prueba siguiente">+ Prueba sig.</button>
       <button id="btnLote" title="Crear varias series de una prueba">+ Varias</button>
       <input id="filtro" placeholder="Buscar carrera, palista o club…">
+      <div class="seg" id="filtroDia" hidden></div>
     </div>
     <div id="lista"></div>
   </aside>
@@ -265,6 +282,9 @@ body.pantalla.transp{background:transparent}
           </label>
           <label style="width:90px" title="Número de carrera del cronograma. Vacío = el número de la prueba">N° carrera
             <input id="inNum" type="number" min="1" inputmode="numeric">
+          </label>
+          <label style="width:120px" title="Día de la carrera (aparece en el cartel y el zócalo)">Día
+            <input id="inDia" list="dlDias" placeholder="(ninguno)">
           </label>
         </div>
         <div class="unico">
@@ -380,6 +400,11 @@ CLUB DE REGATAS BARADERO
         </div>
         <div class="row" style="margin-bottom:14px"><div id="logoMini" class="help"></div><button id="btnQuitarLogo">Quitar logo</button></div>
         <p class="help" id="avisoTransl" hidden>💡 Los modelos <b>translúcidos</b> dejan ver la cámara a través del recuadro. Con el fondo verde chroma el recuadro queda teñido de verde: para que queden perfectos usá <b>Fondo: Transparente</b> y, en el programa de Windows, la fuente <b>Navegador</b> de OBS (ver más abajo).</p>
+        <div class="row help"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="cfMostrarDia" style="width:auto"> Mostrar el día (Sábado, Domingo…) en el cartel y en el zócalo</label></div>
+        <h2>Efecto al sacar y poner la grilla</h2>
+        <p class="help">Elegí uno: se prueba en la vista previa de la derecha. Se usa con el botón <b>Sacar / Poner grilla</b> (o la tecla G), también para el zócalo.</p>
+        <div class="fuentes" id="galEfectos"></div>
+        <div class="row" style="margin:6px 0 14px"><label style="width:220px">Velocidad <select id="cfEfVel"><option value="rapido">Rápido</option><option value="normal">Normal</option><option value="lento">Lento</option></select></label><button id="btnProbarEf">▶ Probar efecto</button></div>
         <h2>Tipo de letra</h2>
         <div class="fuentes" id="galFuentes"></div>
         <div id="obsNavegador" class="card" style="margin:14px 0;background:var(--panel2)" hidden>
@@ -462,6 +487,7 @@ CLUB DE REGATAS BARADERO
   <div class="row" style="justify-content:flex-end;margin:0"><button id="dlgNo">Cancelar</button><button class="pri" id="dlgSi">Aceptar</button></div>
 </div></div>
 <datalist id="dlSeries"></datalist>
+<datalist id="dlDias"><option value="Viernes"><option value="Sábado"><option value="Domingo"><option value="Lunes"></datalist>
 <datalist id="dlClubes"></datalist>
 <datalist id="dlPalistas"></datalist>
 
@@ -670,7 +696,7 @@ const CLUBES_BASE = [
 const CFG_BASE = {
   canchas: 9, fondo: "chroma", colorFondo: "#00b140", img: "", logo: "",
   c1: "#d7f0fc", c2: "#7cc8ef", texto: "#0b1d33", ancho: 1240, offset: 0, font: 40,
-  may: true, vacias: false, estilo: "escalonado", modelo: "agua", zocalo: "barra", fuente: "arial", evento: "CAMPEONATO PROVINCIAL DE VELOCIDAD · GENERAL VILLEGAS 2026", visibles: 10, vel: 50, pausa: 3, cNum: "#0b4f86", cClub: "#0d5c99", sep: " - ", sM: "CABALLEROS", sF: "DAMAS", sX: "MIXTO",
+  may: true, vacias: false, estilo: "escalonado", modelo: "agua", zocalo: "barra", fuente: "arial", mostrarDia: true, efecto: "fundido", efVel: "normal", evento: "CAMPEONATO PROVINCIAL DE VELOCIDAD · GENERAL VILLEGAS 2026", visibles: 10, vel: 50, pausa: 3, cNum: "#0b4f86", cClub: "#0d5c99", sep: " - ", sM: "CABALLEROS", sF: "DAMAS", sX: "MIXTO",
   clubes: CLUBES_BASE.join("\n")
 };
 
@@ -847,7 +873,8 @@ const glowAttr = P => P.glow ? ' filter="url(#glow)"' : "";
 // "15- CADETES CABALLEROS K2 500" → número y texto por separado
 function partesTitulo(c) {
   const full = tituloCarrera(c), m = /^(\d+)-\s*(.*)$/.exec(full);
-  return { num: m ? m[1] : "", texto: U(m ? m[2] : full), serie: U(c.serie || "") };
+  const dia = S.cfg.mostrarDia !== false && c.dia ? U(c.dia) : "";
+  return { num: m ? m[1] : "", texto: U(m ? m[2] : full), serie: [U(c.serie || ""), dia].filter(Boolean).join(" · ") };
 }
 function fondoSVG() {
   const cf = S.cfg;
@@ -1261,12 +1288,16 @@ function nombreArchivo(c, vista) {
 /* ================= MODO PANTALLA ================= */
 const esPantalla = location.hash === "#pantalla" || /\/pantalla$/.test(location.pathname);
 const enServidorLocal = /^https?:$/.test(location.protocol) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const EFECTOS = { fundido: "Fundido", abajo: "Bajar", izquierda: "Deslizar al costado", zoom: "Zoom", cortina: "Cortina", persiana: "Persiana", giro: "Giro 3D", desenfoque: "Desenfoque", corte: "Corte seco" };
+const durEfecto = () => ({ rapido: ".3s", normal: ".6s", lento: "1.1s" })[S.cfg.efVel] || ".6s";
 function pintarPantalla() {
   const c = carrera(S.aire);
   const fondo = svgVista(c, { oculto: true }), cont = c ? svgVista(c, { sinFondo: true }) : "";
   if (fondo !== pintarPantalla.ultFondo) { $("#pFondo").innerHTML = fondo; pintarPantalla.ultFondo = fondo }
   if (cont !== pintarPantalla.ultimo) { $("#pCont").innerHTML = cont; pintarPantalla.ultimo = cont }
-  $("#pCont").classList.toggle("fuera", !!S.oculto || !c);
+  const pc = $("#pCont"), cls = `efx ef-${S.cfg.efecto || "fundido"}` + (S.oculto || !c ? " fuera" : "");
+  if (pc.className !== cls) pc.className = cls;
+  pc.style.setProperty("--dur", durEfecto());
   document.body.classList.toggle("transp", S.cfg.fondo === "transparente");
 }
 function recargarEstado() {
@@ -1316,6 +1347,15 @@ function iniciarEditor() {
   pintarFilas();
   $("#selPrueba").onchange = () => { const c = carrera(S.sel); if (!c) return; c.pruebaId = $("#selPrueba").value; cambio() };
   $("#inSerie").oninput = () => { const c = carrera(S.sel); if (!c) return; c.serie = $("#inSerie").value; cambio() };
+  $("#inDia").oninput = () => {
+    const c = carrera(S.sel); if (!c) return; const v = $("#inDia").value.trim();
+    if (!v) { delete c.dia; c.diaN = 0 } else {
+      c.dia = DIAS.find(d => norm(d) === norm(v)) || v;
+      const otra = S.carreras.find(x => x !== c && x.dia === c.dia);
+      c.diaN = otra ? otra.diaN : Math.max(0, ...S.carreras.filter(x => x !== c).map(x => x.diaN || 0)) + 1;
+    }
+    cambio();
+  };
   $("#inNum").oninput = () => { const c = carrera(S.sel); if (!c) return; const v = parseInt($("#inNum").value); if (v > 0) c.num = v; else delete c.num; cambio() };
   $("#inSerie").addEventListener("keydown", e => { if (e.key === "Enter" && !e.ctrlKey) { e.preventDefault(); $("#datos").focus() } });
 
@@ -1392,6 +1432,9 @@ function iniciarEditor() {
   $("#cfImg").onchange = async e => { const f = e.target.files[0]; if (f) { S.cfg.img = await reducirImagen(f, 1920, "image/jpeg"); S.cfg.fondo = "imagen"; pintarConfig(); cambio(true) } e.target.value = "" };
   $("#cfLogo").onchange = async e => { const f = e.target.files[0]; if (f) { S.cfg.logo = await reducirImagen(f, 400, "image/png"); pintarConfig(); cambio(true) } e.target.value = "" };
   $("#btnQuitarImg").onclick = () => { S.cfg.img = ""; cambio(true) };
+  $("#cfMostrarDia").onchange = e => { S.cfg.mostrarDia = e.target.checked; cambio(true) };
+  $("#cfEfVel").onchange = e => { S.cfg.efVel = e.target.value; guardar(); pintarPreview(); setTimeout(probarEfecto, 60) };
+  $("#btnProbarEf").onclick = probarEfecto;
   $("#btnQuitarLogo").onclick = () => { S.cfg.logo = ""; cambio(true); pintarLogoMini() };
   $("#btnResetCfg").onclick = async () => { if (await confirmar("¿Volver al diseño original? (se quitan imagen y logo)")) { S.cfg = { ...CFG_BASE, clubes: S.cfg.clubes }; pintarConfig(); pintarFilas(); cambio(true) } };
 
@@ -1486,22 +1529,34 @@ function pintarEditor() {
   pintarSeparado();
   ajustarLanes(c);
   $("#selPrueba").value = c.pruebaId; $("#inSerie").value = c.serie || "";
-  if (document.activeElement !== $("#inNum")) $("#inNum").value = c.num ?? ""; $("#inNum").placeholder = prueba(c.pruebaId)?.num ?? "";
+  if (document.activeElement !== $("#inNum")) $("#inNum").value = c.num ?? "";
+  if (document.activeElement !== $("#inDia")) $("#inDia").value = c.dia || ""; $("#inNum").placeholder = prueba(c.pruebaId)?.num ?? "";
   document.querySelectorAll("#lanes input").forEach(i => {
     const v = c.lanes[i.dataset.i][i.dataset.k]; if (i !== document.activeElement || i.value !== v) i.value = v;
   });
 }
 
+var verDia = "";
 function pintarLista() {
   const f = $("#filtro").value.trim().toLocaleLowerCase("es");
+  const dias = [...new Set(ordenadas().map(c => c.dia || ""))].filter(Boolean);
+  if (verDia && !dias.includes(verDia)) verDia = "";
+  const fd = $("#filtroDia"); fd.hidden = dias.length < 2;
+  if (dias.length >= 2) {
+    fd.innerHTML = ["", ...dias].map(d => `<button data-d="${esc(d)}" class="${verDia === d ? "on" : ""}">${esc(d || "Todos")}</button>`).join("");
+    fd.querySelectorAll("button").forEach(b => b.onclick = () => { verDia = b.dataset.d; pintarLista() });
+  }
+  let diaAnt = null;
   const l = ordenadas().filter(c => {
+    if (verDia && (c.dia || "") !== verDia) return false;
     if (!f) return true;
     const p = prueba(c.pruebaId);
     return (tituloCarrera(c) + " " + c.serie + " " + c.lanes.map(x => x.p + " " + x.c).join(" ")).toLocaleLowerCase("es").includes(f);
   });
   $("#lista").innerHTML = l.length ? l.map(c => {
     const p = prueba(c.pruebaId); const n = c.lanes.filter(x => x.p || x.c).length;
-    return `<div class="item ${c.id === S.sel ? "sel" : ""} ${c.id === S.aire ? "live" : ""}" data-id="${c.id}">
+    const sep = dias.length >= 2 && (c.dia || "") !== diaAnt ? `<div class="sepDia">${esc((c.dia || "Sin día").toUpperCase())}</div>` : ""; diaAnt = c.dia || "";
+    return sep + `<div class="item ${c.id === S.sel ? "sel" : ""} ${c.id === S.aire ? "live" : ""}" data-id="${c.id}">
       <div class="t"><b>${esc(tituloCarrera(c) || "(sin prueba)")}</b><small>${c.dia ? `<span class="dia">${esc(c.dia)}</span> · ` : ""}${esc(c.serie || "—")}</small></div>
       <span class="n">${n} 🛶</span>
       <button class="sm" data-aire="${c.id}" title="Mandar al aire">▶</button></div>`;
@@ -1522,7 +1577,11 @@ function pintarPreview() {
   $("#preview").innerHTML = svgVista(c, { estatico: zoc });
   $("#prevTit").textContent = zoc ? "Vista previa del zócalo" : "Vista previa (la que estás editando)";
   $("#btnPNG2").textContent = zoc ? "⬇ Descargar el zócalo (PNG 1920×1080)" : "⬇ Descargar esta imagen (PNG 1920×1080)";
-  if ($("#v-config").classList.contains("on")) { $("#preview2").innerHTML = svgVista(c || ordenadas()[0] || ejemplo(), { estatico: true }); pintarGalerias() }
+  if ($("#v-config").classList.contains("on")) {
+    const cc = c || ordenadas()[0] || ejemplo();
+    $("#preview2").innerHTML = `<div class="capa">${svgVista(cc, { oculto: true, estatico: true })}</div><div class="capa efx ef-${S.cfg.efecto || "fundido"}" id="prevCont" style="--dur:${durEfecto()}">${svgVista(cc, { sinFondo: true, estatico: true })}</div>`;
+    pintarGalerias();
+  }
 }
 function ejemplo() {
   return { pruebaId: S.pruebas[0]?.id, serie: "Serie 1", lanes: [{ p: "APELLIDO NOMBRE/APELLIDO NOMBRE", c: "CLUB DE EJEMPLO" }, { p: "APELLIDO NOMBRE", c: "OTRO CLUB" }] };
@@ -1772,7 +1831,15 @@ function esEncabezado(t) {
 }
 
 // Cada hoja del Excel; si el nombre de la hoja es una categoría, se usa como título
-const MARCA_DIA = "»» JORNADA: ";      // renglón que separa las hojas (cada hoja = un día)
+const MARCA_DIA = "»» JORNADA: ";      // renglón que separa las hojas del Excel
+const DIAS = ["Viernes", "Sábado", "Domingo", "Lunes", "Martes", "Miércoles", "Jueves"];
+// "General Villegas Domingo 14 de Noviembre" → "Domingo"; si nombra más de un día (o "SABADO Y DOMING…") no se sabe
+function diaDeTexto(t) {
+  const n = norm(t);
+  const rx = { Lunes: /\bLUNES\b/, Martes: /\bMARTES\b/, Miércoles: /\bMIERCOLES\b/, Jueves: /\bJUEVES\b/, Viernes: /\bVIERNES\b/, Sábado: /\bSABADO\b/, Domingo: /\bDOMING(O\b|\b|$)/ };
+  const k = Object.keys(rx).filter(d => rx[d].test(n));
+  return k.length === 1 ? k[0] : "";      // si nombra dos días ("SABADO Y DOMING…") no se sabe
+}
 function libroATexto(wb) {
   const varias = wb.SheetNames.length > 1;
   return wb.SheetNames.map(n => (esEncabezado(n) ? n + "\n" : varias ? MARCA_DIA + n + "\n" : "") + XLSX.utils.sheet_to_csv(wb.Sheets[n], { FS: "\t", blankrows: false })).join("\n");
@@ -2044,11 +2111,11 @@ function etapaDeCodigo(t) {
 function gConstruir() {
   const groups = new Map(); let ctx = { ref: null, serie: null }, last = null, g = null;
   const grupo = () => {
-    const key = (ctx.dia || "") + "|" + (ctx.ref ? `${ctx.ref.num}|${ctx.ref.cat}` : "def") + "|" + norm(ctx.serie || "");
+    const key = (ctx.hojaN || 0) + "|" + (ctx.dia || "") + "|" + (ctx.ref ? `${ctx.ref.num}|${ctx.ref.cat}` : "def") + "|" + norm(ctx.serie || "");
     if (!groups.has(key)) {
       const ref = ctx.ref; let sel = "";
       if (ref) { const p = ref.cat ? matchPrueba(ref.cat) : S.pruebas.find(x => +x.num === ref.num); sel = p ? p.id : "__nueva" }
-      groups.set(key, { ref, serie: ctx.serie || "", sel, lanes: {}, auto: 1, dia: ctx.dia || "", diaN: ctx.diaN || 0 });
+      groups.set(key, { ref, serie: ctx.serie || "", sel, lanes: {}, auto: 1, dia: ctx.dia || "", hoja: ctx.hojaN || 0 });
     }
     return groups.get(key);
   };
@@ -2073,8 +2140,13 @@ function gConstruir() {
   }
   G.rows.forEach((r, idx) => {
     const marca = r.find(x => x.startsWith(MARCA_DIA));
-    if (marca) { ctx.dia = marca.slice(MARCA_DIA.length).trim(); ctx.diaN = (ctx.diaN || 0) + 1; ctx.ref = null; ctx.serie = null; last = null; return }
+    if (marca) { const hoja = marca.slice(MARCA_DIA.length).trim(); ctx.hoja = hoja; ctx.hojaN = (ctx.hojaN || 0) + 1; ctx.dia = diaDeTexto(hoja); ctx.ref = null; ctx.serie = null; last = null; return }
     if (G.header && esFilaTitulos(r)) return;
+    // renglón que dice el día ("CLASIFICACIÓN - SÁBADO", "General Villegas Domingo 14 de Noviembre")
+    const llenasD = r.filter(Boolean);
+    if (llenasD.length <= 3 && !enteroCancha(r.find((_, i) => G.roles[i] === "cancha")) && !r.some((x, i) => x && G.roles[i] === "palista")) {
+      const d = diaDeTexto(llenasD.join(" ")); if (d) { ctx.dia = d; ctx.ref = null; last = null; return }
+    }
     // lo que está arriba de los títulos ("CLASIFICACIÓN - SÁBADO") se ignora, salvo que sea una categoría (nombre de hoja)
     if (G.header && idx < G.headerIdx && !esEncabezado(r.filter(Boolean).join(" "))) return;
     const by = k => r.filter((_, i) => G.roles[i] === k && r[i]);
@@ -2109,9 +2181,16 @@ function gConstruir() {
   });
   G.groups = [...groups.values()].filter(x => Object.keys(x.lanes).length || x.ref?.num != null);
   if (!G.groups.some(x => Object.keys(x.lanes).length)) G.groups = [];   // sin ningún competidor: no es un cronograma con inscriptos
-  const diasConGente = new Set(G.groups.filter(x => Object.keys(x.lanes).length).map(x => x.dia || ""));
-  G.groups = G.groups.filter(x => diasConGente.has(x.dia || ""));
-  if (diasConGente.size <= 1) G.groups.forEach(x => { x.dia = ""; x.diaN = 0 });
+  // el día de cada número de regata, sacado de cualquier hoja (por ejemplo del "Programa Resumido")
+  const diaDeNum = new Map(), dudoso = new Set();
+  for (const x of G.groups) if (x.dia && x.ref?.num != null) { const v = diaDeNum.get(x.ref.num); if (v && v !== x.dia) dudoso.add(x.ref.num); diaDeNum.set(x.ref.num, x.dia) }
+  for (const x of G.groups) if (!x.dia && x.ref?.num != null && diaDeNum.has(x.ref.num) && !dudoso.has(x.ref.num)) x.dia = diaDeNum.get(x.ref.num);
+  // las hojas sin competidores (resúmenes) no se cargan
+  const hojasConGente = new Set(G.groups.filter(x => Object.keys(x.lanes).length).map(x => x.hoja || 0));
+  G.groups = G.groups.filter(x => hojasConGente.has(x.hoja || 0));
+  // orden de los días: como aparecen
+  const orden = []; G.groups.forEach(x => { if (x.dia && !orden.includes(x.dia)) orden.push(x.dia) });
+  G.groups.forEach(x => x.diaN = x.dia ? orden.indexOf(x.dia) + 1 : 0);
 }
 
 function gPintar() {
@@ -2364,8 +2443,19 @@ function pintarGalerias() {
   hacer("#galCartel", MODELOS_CARTEL, "modelo", svgCartel);
   hacer("#galZocalo", MODELOS_ZOCALO, "zocalo", svgZocalo);
 }
+function probarEfecto() {
+  const el = $("#prevCont"); if (!el) return;
+  const ms = parseFloat(durEfecto()) * 1000;
+  el.classList.add("fuera"); setTimeout(() => el.classList.remove("fuera"), ms + 500);
+}
+function pintarEfectos() {
+  const el = $("#galEfectos"); if (!el) return;
+  el.innerHTML = Object.entries(EFECTOS).map(([k, nom]) => `<button data-e="${k}" class="${(S.cfg.efecto || "fundido") === k ? "on" : ""}" aria-pressed="${(S.cfg.efecto || "fundido") === k}"><span class="m" style="font:700 17px system-ui,sans-serif;text-transform:none">${esc(nom)}</span></button>`).join("");
+  el.querySelectorAll("button").forEach(b => b.onclick = () => { S.cfg.efecto = b.dataset.e; guardar(); pintarEfectos(); pintarPreview(); setTimeout(probarEfecto, 60) });
+}
 function pintarConfig() {
-  pintarGalerias(); pintarFuentes(); pintarLogoMini();
+  pintarGalerias(); pintarFuentes(); pintarLogoMini(); pintarEfectos();
+  $("#cfMostrarDia").checked = S.cfg.mostrarDia !== false; $("#cfEfVel").value = S.cfg.efVel || "normal";
   if (window.nativo?.urlPantalla) { $("#obsNavegador").hidden = false; window.nativo.urlPantalla().then(u => { if (u) $("#obsUrl").textContent = u }).catch(() => { }) }
   const cf = S.cfg;
   const set = (id, v) => $("#" + id).value = v;
