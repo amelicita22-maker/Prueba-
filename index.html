@@ -2025,6 +2025,7 @@ async function driveCargar(id, mime, nombre) {
     const txt = await driveDescargar(id, mime);
     $("#gDriveLista").hidden = true;
     G.origen = (nombre || "Planilla") + " (Google Drive)";
+    G.fuente = { tipo: "mcp", id, mime }; G.firma = firmaTexto(txt);
     $("#gTxt").value = txt; G.manual = false; G.autoCargar = true; gAnalizar();
   } catch (e) { aviso(e?.message === "privado" ? "Ese archivo no se pudo leer como planilla." : textoErrorDrive(e)) }
 }
@@ -2061,7 +2062,7 @@ async function gDrive() {
     `https://docs.google.com/spreadsheets/d/${hoja[1]}/gviz/tq?tqx=out:csv${gid ? "&gid=" + gid : ""}&headers=0`];
   else if (arch) urls = [`https://drive.google.com/uc?export=download&id=${arch[1]}`];
   else return aviso("Ese enlace no parece de Google Drive ni de Google Sheets.");
-  if (mcpDrive) return driveCargar((hoja || arch)[1], hoja ? "application/vnd.google-apps.spreadsheet" : "", "la planilla");
+  if (mcpDrive) return driveCargar((hoja || arch)[1], hoja ? "application/vnd.google-apps.spreadsheet" : "", "Enlace de Drive");
   const b = $("#gTraer"); b.disabled = true; b.textContent = "Trayendo…";
   let error = "";
   for (const u of urls) {
@@ -2071,6 +2072,7 @@ async function gDrive() {
       else { const r = await fetch(u); if (!r.ok) throw new Error("http " + r.status); buf = await r.arrayBuffer() }
       const txt = await contenidoATexto(buf);
       G.origen = "Enlace de Google Drive";
+      G.fuente = { tipo: "url", urls: urls.slice(urls.indexOf(u)) }; G.firma = firmaTexto(txt);
       $("#gTxt").value = txt; G.manual = false; G.autoCargar = true; gAnalizar();
       b.disabled = false; b.textContent = "Traer de Drive"; return;
     } catch (e) { error = e.message }
@@ -2096,7 +2098,7 @@ async function gArchivo(f) {
     txt = await leerTexto(f);
     if (!txt.includes("\t")) { const l0 = txt.split(/\r?\n/)[0] || ""; const d = l0.split(";").length >= l0.split(",").length ? ";" : ","; txt = txt.split(/\r?\n/).map(l => splitCSV(l, d).join("\t")).join("\n") }
   }
-  G.origen = f.name;
+  G.origen = f.name; G.fuente = null;
   $("#gTxt").value = txt; G.manual = false; G.autoCargar = true; gAnalizar();
 }
 
@@ -2301,12 +2303,12 @@ function gPintar() {
 function renumTxt(g, pid) {
   return $("#gRenum").checked && g.ref && g.ref.num != null ? ` · carrera <b>N° ${g.ref.num}</b>` : "";
 }
-function gCargar() {
+function gCargar(opts = {}) {
   if (!G.groups.length) return toast("No hay nada para cargar");
   const reemplazar = $("#gReemplazar").checked, renum = $("#gRenum").checked;
   let primera = null, nuevas = 0, canchas = 0; G.ultimas = G.groups.length;
-  const imp = { id: uid(), nombre: G.origen || "Cargado a mano en la grilla", fecha: Date.now() };
-  G.origen = "";
+  const imp = opts.imp || { id: uid(), nombre: G.origen || "Cargado a mano en la grilla", fecha: Date.now(), fuente: G.fuente || null, firma: G.firma || "", revisado: Date.now() };
+  if (!opts.imp) { G.origen = ""; G.fuente = null; G.firma = "" }
   for (const g of G.groups) {
     let p;
     if (g.sel === "__nueva") {
@@ -2328,10 +2330,11 @@ function gCargar() {
     }
     primera = primera || c;
   }
-  S.sel = primera?.id || S.sel;
-  S.importaciones = (S.importaciones || []).concat(imp).filter(i => S.carreras.some(c => c.origen === i.id));
+  if (!opts.imp) S.sel = primera?.id || S.sel;
+  S.importaciones = (S.importaciones || []).filter(i => i.id !== imp.id).concat(imp).filter(i => S.carreras.some(c => c.origen === i.id));
   $("#gTxt").value = ""; G.rows = []; G.groups = []; gPintar();
   pintarFilas(); pintarTodo();
+  if (opts.silencioso) return;
   document.querySelector('#tabs [data-v="carga"]').click();
   toast(`✔ ${G.ultimas || 0} carreras · ${canchas} canchas cargadas (${nuevas} nuevas)`, 3500);
 }
@@ -2339,7 +2342,7 @@ function gCargar() {
 function gIniciar() {
   let t;
   $("#gTxt").oninput = () => { clearTimeout(t); t = setTimeout(() => { G.manual = false; gAnalizar() }, 250) };
-  $("#gTxt").addEventListener("paste", () => { G.autoCargar = true; G.origen = "Pegado el " + new Date().toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); clearTimeout(t); setTimeout(() => { G.manual = false; gAnalizar() }, 30) });
+  $("#gTxt").addEventListener("paste", () => { G.autoCargar = true; G.fuente = null; G.origen = "Pegado el " + new Date().toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); clearTimeout(t); setTimeout(() => { G.manual = false; gAnalizar() }, 30) });
   $("#gTraer").onclick = gDrive;
   $("#gMiDrive").onclick = driveListar;
   $("#gBuscar").addEventListener("keydown", e => { if (e.key === "Enter") driveListar() });
@@ -2526,12 +2529,88 @@ async function borrarImportacion(id) {
   if (!carrera(S.sel)) S.sel = ordenadas()[0]?.id || null; if (!carrera(S.aire)) S.aire = null;
   pintarTodo(); toast("🗑 Borrado: " + imp.nombre);
 }
+// ---- actualizar desde Drive (a mano o cada tantos minutos) ----
+function firmaTexto(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return t.length + ":" + h }
+async function traerFuente(fu) {
+  if (fu.tipo === "mcp") { if (!mcpDrive) throw { code: "sin_conexion" }; return driveDescargar(fu.id, fu.mime) }
+  let error;
+  for (const u of fu.urls || []) {
+    try {
+      let buf;
+      if (window.nativo?.traer) { const r = await window.nativo.traer(u); if (!r.ok) throw new Error("http " + r.status); buf = r.datos.buffer }
+      else { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) throw new Error("http " + r.status); buf = await r.arrayBuffer() }
+      return await contenidoATexto(buf);
+    } catch (e) { error = e }
+  }
+  throw error || new Error("sin enlace");
+}
+const horaCorta = t => new Date(t).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+const claveCarrera = c => c ? [c.dia || "", c.num ?? "", norm(c.serie || ""), norm(prueba(c.pruebaId)?.titulo || prueba(c.pruebaId)?.cat || "")].join("|") : null;
+var actualizando = new Set();
+async function actualizarImportacion(id, silencioso) {
+  const imp = (S.importaciones || []).find(i => i.id === id); if (!imp?.fuente || actualizando.has(id)) return;
+  if (imp.fuente.tipo === "mcp" && !mcpDrive) {
+    if (!silencioso) aviso("Esta planilla se cargó con la conexión de Google Drive de Claude: para actualizarla abrí el programa desde el link de Claude.");
+    return;
+  }
+  actualizando.add(id); imp.estado = "Actualizando…"; pintarArchivos();
+  let txt;
+  try { txt = await traerFuente(imp.fuente) }
+  catch (e) {
+    actualizando.delete(id); imp.estado = "⚠ No se pudo actualizar (" + horaCorta(Date.now()) + ")"; imp.revisado = Date.now(); pintarArchivos(); guardar();
+    if (!silencioso) aviso(e?.code ? textoErrorDrive(e) : "No pude traer la planilla de Drive (" + (e?.message || e) + "). Revisá la conexión a internet.");
+    return;
+  }
+  const firma = firmaTexto(txt);
+  imp.revisado = Date.now();
+  if (firma === imp.firma) { actualizando.delete(id); imp.estado = "Sin cambios · revisado " + horaCorta(Date.now()); pintarArchivos(); guardar(); if (!silencioso) toast("La planilla no cambió"); return }
+  const kAire = claveCarrera(carrera(S.aire)), kSel = claveCarrera(carrera(S.sel));
+  // primero se saca lo viejo de ese archivo (si algo sale mal, se vuelve a poner)
+  const resguardo = { carreras: S.carreras, pruebas: S.pruebas };
+  const antes = S.carreras.filter(c => c.origen === id).length;
+  S.carreras = S.carreras.filter(c => c.origen !== id);
+  S.pruebas = S.pruebas.filter(p => p.origen !== id || S.carreras.some(c => c.pruebaId === p.id));
+  // se analiza sin tocar lo que haya en la grilla
+  const txtPrev = $("#gTxt").value, manualPrev = G.manual, rolesPrev = G.roles;
+  $("#gTxt").value = txt; G.manual = false; G.autoCargar = false; gAnalizar();
+  if (!G.groups.length) {
+    S.carreras = resguardo.carreras; S.pruebas = resguardo.pruebas;
+    $("#gTxt").value = txtPrev; G.manual = manualPrev; G.roles = rolesPrev; gAnalizar(); actualizando.delete(id);
+    imp.estado = "⚠ La planilla nueva no tiene competidores (" + horaCorta(Date.now()) + ")"; pintarArchivos(); return;
+  }
+  gCargar({ imp, silencioso: true });
+  $("#gTxt").value = txtPrev; G.manual = manualPrev; if (txtPrev.trim()) gAnalizar(); else gPintar();
+  const aire = S.carreras.find(c => claveCarrera(c) === kAire), sel = S.carreras.find(c => claveCarrera(c) === kSel);
+  if (kAire) S.aire = aire?.id || null; if (kSel) S.sel = sel?.id || ordenadas()[0]?.id || null;
+  const ahora = S.carreras.filter(c => c.origen === id).length;
+  imp.firma = firma; imp.fecha = Date.now(); imp.estado = "✔ Actualizado " + horaCorta(Date.now()) + (ahora !== antes ? ` (${antes} → ${ahora} carreras)` : "");
+  actualizando.delete(id);
+  guardar(true); pintarTodo(true);
+  toast(`🔄 Se actualizó «${imp.nombre}» desde Drive`, 3000);
+}
+// revisa cada 20 segundos qué cargas tienen "Actualizar solo"
+setInterval(() => {
+  if (location.hash === "#pantalla" || /\/pantalla$/.test(location.pathname)) return;
+  for (const imp of S.importaciones || []) if (imp.auto && imp.fuente && Date.now() - (imp.revisado ?? imp.fecha ?? 0) >= imp.auto * 60000) actualizarImportacion(imp.id, true);
+}, 20000);
+
 function pintarArchivos() {
   const imps = (S.importaciones || []).map(i => ({ ...i, n: S.carreras.filter(c => c.origen === i.id).length })).filter(i => i.n);
   const html = imps.length ? imps.slice().reverse().map(i => `<div class="fila"><span class="t"><b>${/pdf$/i.test(i.nombre) ? "📄" : /drive/i.test(i.nombre) ? "☁️" : "📊"} ${esc(i.nombre)}</b><small>${fechaCorta(i.fecha)} · ${i.n} carrera${i.n === 1 ? "" : "s"}</small></span>
+      ${i.fuente ? `<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <button class="sm pri" data-act-imp="${i.id}">🔄 Actualizar desde Drive</button>
+        <select class="sm" data-auto-imp="${i.id}" aria-label="Actualizar solo" style="width:auto;padding:3px 6px">
+          ${[[0, "No actualizar solo"], [1, "Actualizar solo cada 1 min"], [2, "… cada 2 min"], [5, "… cada 5 min"]].map(([v, t]) => `<option value="${v}" ${(i.auto || 0) == v ? "selected" : ""}>${t}</option>`).join("")}
+        </select>
+        ${i.estado ? `<small>${esc(i.estado)}</small>` : ""}</span>` : ""}
       <button class="sm bad" data-borrar-imp="${i.id}">🗑 Borrar todo lo de este archivo</button></div>`).join("")
     : `<p class="help">Todavía no cargaste ningún archivo en esta regata.</p>`;
-  for (const id of ["#gArchivos", "#rArchivos"]) { const el = $(id); if (!el) continue; el.innerHTML = html; el.querySelectorAll("[data-borrar-imp]").forEach(b => b.onclick = () => borrarImportacion(b.dataset.borrarImp)) }
+  for (const id of ["#gArchivos", "#rArchivos"]) {
+    const el = $(id); if (!el) continue; el.innerHTML = html;
+    el.querySelectorAll("[data-borrar-imp]").forEach(b => b.onclick = () => borrarImportacion(b.dataset.borrarImp));
+    el.querySelectorAll("[data-act-imp]").forEach(b => b.onclick = () => actualizarImportacion(b.dataset.actImp, false));
+    el.querySelectorAll("[data-auto-imp]").forEach(sl => sl.onchange = () => { const im = S.importaciones.find(x => x.id === sl.dataset.autoImp); if (!im) return; im.auto = +sl.value; im.revisado = Date.now(); guardar(); toast(im.auto ? `Se va a actualizar solo cada ${im.auto} min` : "Actualización automática apagada") });
+  }
   const card = $("#gArchivosCard"); if (card) card.hidden = !imps.length;
 }
 function pintarRegatas() {
