@@ -315,6 +315,10 @@ body.pantalla.transp{background:transparent}
   <section class="view" id="v-carga">
     <div class="cols">
       <div class="card editor" id="editorCard">
+        <div class="row help" id="avisoManual" hidden style="background:#2b2410;border:1px solid var(--warn);border-radius:8px;padding:8px 10px;color:#ffe3a3">
+          <span class="grow">✏️ <b>Corregida a mano.</b> Esta carrera no se pisa cuando se actualiza desde Drive.</span>
+          <button class="sm" id="btnVolverDrive">Volver a lo del Drive</button>
+        </div>
         <div class="row">
           <label class="grow">Prueba
             <select id="selPrueba"></select>
@@ -1413,8 +1417,8 @@ function iniciarEditor() {
 
   // filas de canchas
   pintarFilas();
-  $("#selPrueba").onchange = () => { const c = carrera(S.sel); if (!c) return; c.pruebaId = $("#selPrueba").value; cambio() };
-  $("#inSerie").oninput = () => { const c = carrera(S.sel); if (!c) return; c.serie = $("#inSerie").value; cambio() };
+  $("#selPrueba").onchange = () => { const c = carrera(S.sel); if (!c) return; c.pruebaId = $("#selPrueba").value; marcarManual(c); cambio() };
+  $("#inSerie").oninput = () => { const c = carrera(S.sel); if (!c) return; c.serie = $("#inSerie").value; marcarManual(c); cambio() };
   $("#inDia").oninput = () => {
     const c = carrera(S.sel); if (!c) return; const v = $("#inDia").value.trim();
     if (!v) { delete c.dia; c.diaN = 0 } else {
@@ -1422,9 +1426,9 @@ function iniciarEditor() {
       const otra = S.carreras.find(x => x !== c && x.dia === c.dia);
       c.diaN = otra ? otra.diaN : Math.max(0, ...S.carreras.filter(x => x !== c).map(x => x.diaN || 0)) + 1;
     }
-    cambio();
+    marcarManual(c); cambio();
   };
-  $("#inNum").oninput = () => { const c = carrera(S.sel); if (!c) return; const v = parseInt($("#inNum").value); if (v > 0) c.num = v; else delete c.num; cambio() };
+  $("#inNum").oninput = () => { const c = carrera(S.sel); if (!c) return; const v = parseInt($("#inNum").value); if (v > 0) c.num = v; else delete c.num; marcarManual(c); cambio() };
   $("#inSerie").addEventListener("keydown", e => { if (e.key === "Enter" && !e.ctrlKey) { e.preventDefault(); $("#datos").focus() } });
 
   // botones
@@ -1440,7 +1444,7 @@ function iniciarEditor() {
   $("#vImagen").onclick = () => { ponerVista("imagen"); if (!(S.cfg.imagenes || []).some(im => im.donde === "imagen" && im.visible !== false)) aviso("Todavía no hay imágenes para mostrar en lugar de la grilla.\nEn la pestaña 🖼 Imágenes cargá una y en \"Cuándo se muestra\" elegí \"En lugar de la grilla\".") };
   $("#btnPantalla").onclick = abrirPantalla;
   $("#btnDuplicar").onclick = duplicar;
-  $("#btnLimpiar").onclick = async () => { const c = carrera(S.sel); if (c && await confirmar("¿Vaciar todas las canchas de esta carrera?")) { c.lanes = lanesVacias(S.cfg.canchas); c.texto = null; pintarTodo() } };
+  $("#btnLimpiar").onclick = async () => { const c = carrera(S.sel); if (c && await confirmar("¿Vaciar todas las canchas de esta carrera?")) { c.lanes = lanesVacias(S.cfg.canchas); c.texto = null; marcarManual(c); pintarTodo() } };
   $("#btnBorrar").onclick = borrarCarrera;
   $("#btnVideo").onclick = async () => {
     const c = carrera(S.sel); if (!c) return;
@@ -1454,7 +1458,7 @@ function iniciarEditor() {
   $("#btnPNG").onclick = $("#btnPNG2").onclick = async () => { const c = carrera(S.sel); if (!c) return toast("Primero cargá una carrera"); descargar(nombreArchivo(c), await pngDe(c)) };
   $("#datos").oninput = () => {
     const c = carrera(S.sel); if (!c) return;
-    c.texto = $("#datos").value; aplicarTexto(c); cambio(); pintarSeparado();
+    c.texto = $("#datos").value; aplicarTexto(c); marcarManual(c); cambio(); pintarSeparado();
   };
   $("#filtro").oninput = pintarLista;
 
@@ -1522,6 +1526,7 @@ function iniciarEditor() {
   if (!carrera(S.sel)) S.sel = ordenadas()[0]?.id || null;
   gIniciar();
   iniciarEscenario();
+  $("#btnVolverDrive").onclick = volverADrive;
   // regatas
   $("#rGuardar").onclick = guardarRegataComo;
   $("#rNombre").addEventListener("keydown", e => { if (e.key === "Enter") guardarRegataComo() });
@@ -1558,7 +1563,7 @@ function pintarFilas() {
   document.querySelectorAll("#lanes input").forEach(inp => {
     inp.oninput = () => {
       const c = carrera(S.sel); if (!c) return; ajustarLanes(c);
-      c.lanes[inp.dataset.i][inp.dataset.k] = inp.value; c.texto = null; $("#datos").value = textoDe(c); pintarSeparado(); cambio();
+      c.lanes[inp.dataset.i][inp.dataset.k] = inp.value; c.texto = null; $("#datos").value = textoDe(c); pintarSeparado(); marcarManual(c); cambio();
     };
     inp.onchange = () => { // autocompletar club si el palista ya corrió
       if (inp.dataset.k !== "p") return;
@@ -1591,6 +1596,7 @@ function clubDe(pal) {
 
 function pintarEditor() {
   const c = carrera(S.sel);
+  pintarAvisoManual();
   $("#editorCard").style.opacity = c ? 1 : .5;
   document.querySelectorAll("#editorCard input, #editorCard select").forEach(i => i.disabled = !c);
   $("#datos").disabled = !c;
@@ -1628,7 +1634,7 @@ function pintarLista() {
     const sep = dias.length >= 2 && (c.dia || "") !== diaAnt ? `<div class="sepDia">${esc((c.dia || "Sin día").toUpperCase())}</div>` : ""; diaAnt = c.dia || "";
     return sep + `<div class="item ${c.id === S.sel ? "sel" : ""} ${c.id === S.aire ? "live" : ""}" data-id="${c.id}">
       <div class="t"><b>${esc(tituloCarrera(c) || "(sin prueba)")}</b><small>${c.dia ? `<span class="dia">${esc(c.dia)}</span> · ` : ""}${esc(c.serie || "—")}</small></div>
-      <span class="n">${n} 🛶</span>
+      <span class="n">${c.manual && origenConDrive(c) ? '<span title="Corregida a mano: no se pisa al actualizar desde Drive">✏️</span> ' : ""}${n} 🛶</span>
       <button class="sm" data-aire="${c.id}" title="Mandar al aire">▶</button></div>`;
   }).join("") : `<p class="help" style="padding:10px">${S.carreras.length ? "Nada coincide con la búsqueda." : "Todavía no hay carreras. Tocá <b>+ Serie</b> para empezar."}</p>`;
   $("#lista").querySelectorAll(".item").forEach(d => d.onclick = e => {
@@ -2322,12 +2328,13 @@ function gCargar(opts = {}) {
     let c = S.carreras.find(x => x.pruebaId === p.id && norm(x.serie) === norm(serie) && (num == null || x.num == null || x.num === num) && (x.dia || "") === (g.dia || ""));
     if (!c) { c = crear(p.id, serie, false); nuevas++ } else if (reemplazar) c.lanes = lanesVacias(S.cfg.canchas);
     if (num != null) c.num = num;
-    c.texto = null; c.origen = imp.id;
+    c.texto = null; c.origen = imp.id; delete c.manual;
     if (g.dia) { c.dia = g.dia; c.diaN = g.diaN } else { delete c.dia; delete c.diaN }
     for (const [n, l] of Object.entries(g.lanes)) {
       if (+n > S.cfg.canchas) { S.cfg.canchas = +n; S.carreras.forEach(ajustarLanes) }
       ajustarLanes(c); c.lanes[n - 1] = { p: l.p, c: l.c || clubDe(l.p) }; canchas++;
     }
+    c.claveOrigen = (g.dia || "") + "|" + (num ?? "") + "|" + norm(serie) + "|" + p.id;
     primera = primera || c;
   }
   if (!opts.imp) S.sel = primera?.id || S.sel;
@@ -2529,6 +2536,16 @@ async function borrarImportacion(id) {
   if (!carrera(S.sel)) S.sel = ordenadas()[0]?.id || null; if (!carrera(S.aire)) S.aire = null;
   pintarTodo(); toast("🗑 Borrado: " + imp.nombre);
 }
+// ---- correcciones a mano: no se pisan al actualizar ----
+function origenConDrive(c) { return !!(c?.origen && (S.importaciones || []).find(i => i.id === c.origen)?.fuente) }
+function marcarManual(c) { if (c && c.origen && !c.manual) { c.manual = true; if (origenConDrive(c)) toast("✏️ Corregida a mano: no se va a pisar al actualizar desde Drive", 2600) } pintarAvisoManual() }
+function pintarAvisoManual() { const c = carrera(S.sel), a = $("#avisoManual"); if (a) a.hidden = !(c?.manual && origenConDrive(c)) }
+async function volverADrive() {
+  const c = carrera(S.sel); if (!c) return;
+  if (!await confirmar("¿Descartar las correcciones de esta carrera y volver a lo que dice la planilla de Drive?")) return;
+  delete c.manual; await actualizarImportacion(c.origen, false, true);
+}
+
 // ---- actualizar desde Drive (a mano o cada tantos minutos) ----
 function firmaTexto(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return t.length + ":" + h }
 async function traerFuente(fu) {
@@ -2547,7 +2564,7 @@ async function traerFuente(fu) {
 const horaCorta = t => new Date(t).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
 const claveCarrera = c => c ? [c.dia || "", c.num ?? "", norm(c.serie || ""), norm(prueba(c.pruebaId)?.titulo || prueba(c.pruebaId)?.cat || "")].join("|") : null;
 var actualizando = new Set();
-async function actualizarImportacion(id, silencioso) {
+async function actualizarImportacion(id, silencioso, forzar) {
   const imp = (S.importaciones || []).find(i => i.id === id); if (!imp?.fuente || actualizando.has(id)) return;
   if (imp.fuente.tipo === "mcp" && !mcpDrive) {
     if (!silencioso) aviso("Esta planilla se cargó con la conexión de Google Drive de Claude: para actualizarla abrí el programa desde el link de Claude.");
@@ -2563,13 +2580,14 @@ async function actualizarImportacion(id, silencioso) {
   }
   const firma = firmaTexto(txt);
   imp.revisado = Date.now();
-  if (firma === imp.firma) { actualizando.delete(id); imp.estado = "Sin cambios · revisado " + horaCorta(Date.now()); pintarArchivos(); guardar(); if (!silencioso) toast("La planilla no cambió"); return }
+  if (firma === imp.firma && !forzar) { actualizando.delete(id); imp.estado = "Sin cambios · revisado " + horaCorta(Date.now()); pintarArchivos(); guardar(); if (!silencioso) toast("La planilla no cambió"); return }
   const kAire = claveCarrera(carrera(S.aire)), kSel = claveCarrera(carrera(S.sel));
-  // primero se saca lo viejo de ese archivo (si algo sale mal, se vuelve a poner)
+  // primero se saca lo viejo de ese archivo (si algo sale mal, se vuelve a poner); las corregidas a mano se guardan aparte
   const resguardo = { carreras: S.carreras, pruebas: S.pruebas };
   const antes = S.carreras.filter(c => c.origen === id).length;
+  const manuales = S.carreras.filter(c => c.origen === id && c.manual);
   S.carreras = S.carreras.filter(c => c.origen !== id);
-  S.pruebas = S.pruebas.filter(p => p.origen !== id || S.carreras.some(c => c.pruebaId === p.id));
+  S.pruebas = S.pruebas.filter(p => p.origen !== id || S.carreras.some(c => c.pruebaId === p.id) || manuales.some(m => m.pruebaId === p.id));
   // se analiza sin tocar lo que haya en la grilla
   const txtPrev = $("#gTxt").value, manualPrev = G.manual, rolesPrev = G.roles;
   $("#gTxt").value = txt; G.manual = false; G.autoCargar = false; gAnalizar();
@@ -2579,11 +2597,18 @@ async function actualizarImportacion(id, silencioso) {
     imp.estado = "⚠ La planilla nueva no tiene competidores (" + horaCorta(Date.now()) + ")"; pintarArchivos(); return;
   }
   gCargar({ imp, silencioso: true });
+  // las corregidas a mano vuelven tal cual, en lugar de la versión nueva
+  for (const m of manuales) {
+    const i = S.carreras.findIndex(c => c.origen === id && !c.manual && c.claveOrigen && c.claveOrigen === m.claveOrigen);
+    if (i >= 0) S.carreras.splice(i, 1);
+    S.carreras.push(m);
+  }
+  if (manuales.length) S.importaciones = (S.importaciones || []).filter(i => i.id !== imp.id).concat(imp);
   $("#gTxt").value = txtPrev; G.manual = manualPrev; if (txtPrev.trim()) gAnalizar(); else gPintar();
   const aire = S.carreras.find(c => claveCarrera(c) === kAire), sel = S.carreras.find(c => claveCarrera(c) === kSel);
-  if (kAire) S.aire = aire?.id || null; if (kSel) S.sel = sel?.id || ordenadas()[0]?.id || null;
+  if (kAire && !carrera(S.aire)) S.aire = aire?.id || null; if (kSel && !carrera(S.sel)) S.sel = sel?.id || ordenadas()[0]?.id || null;
   const ahora = S.carreras.filter(c => c.origen === id).length;
-  imp.firma = firma; imp.fecha = Date.now(); imp.estado = "✔ Actualizado " + horaCorta(Date.now()) + (ahora !== antes ? ` (${antes} → ${ahora} carreras)` : "");
+  imp.firma = firma; imp.fecha = Date.now(); imp.estado = "✔ Actualizado " + horaCorta(Date.now()) + (ahora !== antes ? ` (${antes} → ${ahora} carreras)` : "") + (manuales.length ? ` · ${manuales.length} corregida${manuales.length === 1 ? "" : "s"} a mano sin tocar` : "");
   actualizando.delete(id);
   guardar(true); pintarTodo(true);
   toast(`🔄 Se actualizó «${imp.nombre}» desde Drive`, 3000);
