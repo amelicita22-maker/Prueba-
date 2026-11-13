@@ -268,10 +268,15 @@ body.pantalla.transp{background:transparent}
         <div class="row" style="margin-top:10px;align-items:center">
           <label class="grow" style="min-width:220px"><span>Tamaño de <b id="ubNom">el cartel</b>: <b id="ubEscVal">100%</b></span>
             <input type="range" id="ubEsc" min="10" max="200" step="1"></label>
+          <label style="min-width:200px"><span>Giro: <b id="ubRotVal">0°</b></span>
+            <input type="range" id="ubRot" min="-180" max="180" step="1"></label>
+          <button id="ubRotIzq" title="Girar 15° a la izquierda">↺ 15°</button>
+          <button id="ubRotDer" title="Girar 15° a la derecha">↻ 15°</button>
+          <button id="ubRot0" title="Dejarlo derecho">Enderezar</button>
           <button id="ubCentrar">Centrar</button>
           <button id="ubReset">Posición y tamaño original</button>
         </div>
-        <p class="help">Con las flechas del teclado movés de a poquito lo seleccionado (con Shift, de a mucho). Los cambios se ven al instante en la pantalla de transmisión.</p>
+        <p class="help">Con las flechas del teclado movés de a poquito lo seleccionado (con Shift, de a mucho). Con <span class="kbd">[</span> y <span class="kbd">]</span> lo girás de a 1° (con Shift, de a 15°). Los cambios se ven al instante en la pantalla de transmisión.</p>
       </div>
       <div class="card" style="flex:1 1 360px">
         <h2>Imágenes</h2>
@@ -1168,15 +1173,15 @@ function svgImagenes(opt = {}) {
 }
 
 /* ---------- posición, tamaño e imágenes propias ---------- */
-const POS0 = { x: 0, y: 0, escala: 100 };
+const POS0 = { x: 0, y: 0, escala: 100, rot: 0 };
 // el cartel se agranda/achica desde el centro de la pantalla; el zócalo desde su esquina de abajo a la izquierda
-function trDe(p, ox, oy) { p = { ...POS0, ...(p || {}) }; const k = p.escala / 100; return (k === 1 && !p.x && !p.y) ? "" : `translate(${ox + p.x} ${oy + p.y}) scale(${k}) translate(${-ox} ${-oy})` }
+function trDe(p, ox, oy) { p = { ...POS0, ...(p || {}) }; const k = p.escala / 100; return (k === 1 && !p.x && !p.y && !p.rot) ? "" : `translate(${ox + p.x} ${oy + p.y}) rotate(${p.rot || 0}) scale(${k}) translate(${-ox} ${-oy})` }
 const trCartel = () => trDe(S.cfg.posCartel, W / 2, H / 2);
 const trZocalo = () => trDe(S.cfg.posZocalo, 110, H - 70);
 // imágenes cargadas: "siempre", "cartel" (solo con el cartel) o "zocalo" (solo con el zócalo)
 function imagenSVG1(im) {
   const k = (im.escala || 100) / 100, w = im.w * k, h = im.h * k;
-  return `<image href="${im.src}" x="${im.cx - w / 2}" y="${im.cy - h / 2}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" data-img="${im.id}"/>`;
+  return `<image href="${im.src}" x="${im.cx - w / 2}" y="${im.cy - h / 2}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" data-img="${im.id}"${im.rot ? ` transform="rotate(${im.rot} ${im.cx} ${im.cy})"` : ""}/>`;
 }
 function imagenesSVG(opt, vista) {
   if (opt.sinImgs) return "";
@@ -1318,7 +1323,7 @@ async function videoDe(c, avance) {
   const pintar = off => {
     ctx.drawImage(base, 0, 0, W, H);
     const rr = paleta(S.cfg.modelo).rx, pc = { ...POS0, ...(S.cfg.posCartel || {}) }; ctx.save();
-    ctx.translate(W / 2 + pc.x, H / 2 + pc.y); ctx.scale(pc.escala / 100, pc.escala / 100); ctx.translate(-W / 2, -H / 2); ctx.beginPath(); ctx.roundRect(g.bx + 3, g.lY + 3, g.bw - 6, g.lH - 6, rr ? rr - 2 : 0); ctx.clip();
+    ctx.translate(W / 2 + pc.x, H / 2 + pc.y); ctx.rotate((pc.rot || 0) * Math.PI / 180); ctx.scale(pc.escala / 100, pc.escala / 100); ctx.translate(-W / 2, -H / 2); ctx.beginPath(); ctx.roundRect(g.bx + 3, g.lY + 3, g.bw - 6, g.lH - 6, rr ? rr - 2 : 0); ctx.clip();
     ctx.drawImage(lista, 0, -off, W, H + D); ctx.restore();
     ctx.drawImage(logo, 0, 0, W, H);
   };
@@ -2382,7 +2387,7 @@ function pintarEscenario() {
   const it = itemSel();
   $("#ubNom").textContent = ubSel === "grilla" ? (vista === "zocalo" ? "el zócalo" : "el cartel") : "la imagen «" + (it?.nombre || "") + "»";
   $("#ubEsc").min = ubSel === "grilla" ? 40 : 5; $("#ubEsc").max = ubSel === "grilla" ? 150 : 400;
-  $("#ubEsc").value = it?.escala ?? 100; $("#ubEscVal").textContent = Math.round(it?.escala ?? 100) + "%";
+  $("#ubEsc").value = it?.escala ?? 100; $("#ubEscVal").textContent = Math.round(it?.escala ?? 100) + "%"; $("#ubRot").value = it?.rot || 0; $("#ubRotVal").textContent = (it?.rot || 0) + "°";
   pintarListaImgs();
 }
 function pintarListaImgs() {
@@ -2434,7 +2439,7 @@ function iniciarEscenario() {
     const capa = e.target.closest(".movible"); if (!capa) return;
     ubSel = capa.dataset.mover; st.querySelectorAll(".movible").forEach(x => x.classList.toggle("sel", x === capa));
     drag = { capa, x0: e.clientX, y0: e.clientY, k: W / st.clientWidth }; st.setPointerCapture(e.pointerId); st.classList.add("arrastrando");
-    const it = itemSel(); $("#ubEsc").value = it?.escala ?? 100; $("#ubEscVal").textContent = Math.round(it?.escala ?? 100) + "%";
+    const it = itemSel(); $("#ubEsc").value = it?.escala ?? 100; $("#ubEscVal").textContent = Math.round(it?.escala ?? 100) + "%"; $("#ubRot").value = it?.rot || 0; $("#ubRotVal").textContent = (it?.rot || 0) + "°";
     $("#ubNom").textContent = ubSel === "grilla" ? (ubVista === "zocalo" ? "el zócalo" : "el cartel") : "la imagen «" + (it?.nombre || "") + "»"; pintarListaImgs();
     e.preventDefault();
   });
@@ -2445,6 +2450,12 @@ function iniciarEscenario() {
   $("#ubZocalo").onclick = () => { ubVista = "zocalo"; ubSel = "grilla"; pintarEscenario() };
   $("#ubImagen").onclick = () => { ubVista = "imagen"; ubSel = "grilla"; pintarEscenario() };
   $("#ubEsc").oninput = () => { const it = itemSel(); if (!it) return; it.escala = +$("#ubEsc").value; $("#ubEscVal").textContent = it.escala + "%"; clearTimeout(iniciarEscenario.t); iniciarEscenario.t = setTimeout(guardarImgs, 60) };
+  const girar = r => { const it = itemSel(); if (!it) return; let v = Math.round(r(it.rot || 0)); v = ((v + 180) % 360 + 360) % 360 - 180; it.rot = v; $("#ubRot").value = v; $("#ubRotVal").textContent = v + "°"; clearTimeout(girar.t); girar.t = setTimeout(guardarImgs, 60) };
+  $("#ubRot").oninput = () => girar(() => +$("#ubRot").value);
+  $("#ubRotIzq").onclick = () => girar(r => r - 15);
+  $("#ubRotDer").onclick = () => girar(r => r + 15);
+  $("#ubRot0").onclick = () => girar(() => 0);
+  iniciarEscenario.girar = girar;
   $("#ubCentrar").onclick = () => {
     const it = itemSel(); if (!it) return;
     if (ubSel === "grilla") { if (ubVista === "zocalo") it.x = 0; else { it.x = 0; it.y = 0 } } else { it.cx = W / 2; it.cy = H / 2 }
@@ -2452,12 +2463,13 @@ function iniciarEscenario() {
   };
   $("#ubReset").onclick = () => {
     const it = itemSel(); if (!it) return;
-    if (ubSel === "grilla") Object.assign(it, POS0); else { it.cx = W - 220; it.cy = 170; it.escala = Math.round(Math.min(100, 320 / Math.max(it.w, it.h) * 100)) }
+    if (ubSel === "grilla") Object.assign(it, POS0); else { it.rot = 0; it.cx = W - 220; it.cy = 170; it.escala = Math.round(Math.min(100, 320 / Math.max(it.w, it.h) * 100)) }
     guardarImgs();
   };
   $("#imgNueva").onchange = e => { const fs = [...e.target.files]; if (fs.length) agregarImagenes(fs); e.target.value = "" };
   document.addEventListener("keydown", e => {
     if (!$("#v-imagenes").classList.contains("on") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+    if (e.key === "[" || e.key === "]") { e.preventDefault(); iniciarEscenario.girar(r => r + (e.key === "]" ? 1 : -1) * (e.shiftKey ? 15 : 1)); return }
     const p = e.shiftKey ? 20 : 2, m = { ArrowLeft: [-p, 0], ArrowRight: [p, 0], ArrowUp: [0, -p], ArrowDown: [0, p] }[e.key];
     if (m) { e.preventDefault(); e.stopImmediatePropagation(); moverSel(...m) }
   }, true);
