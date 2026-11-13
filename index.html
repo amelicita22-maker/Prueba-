@@ -178,7 +178,7 @@ body.pantalla.transp{background:transparent}
     <button id="btnPrev" title="Carrera anterior al aire (←)">◀</button>
     <button id="btnNext" title="Siguiente carrera al aire (→)">▶</button>
     <div class="seg" role="group" aria-label="Qué se muestra en pantalla">
-      <button id="vLista" title="Mostrar la lista de canchas">Canchas</button><button id="vZocalo" title="Mostrar el zócalo con la carrera (tecla Z)">Zócalo</button>
+      <button id="vLista" title="Mostrar la lista de canchas">Canchas</button><button id="vZocalo" title="Mostrar el zócalo con la carrera (tecla Z)">Zócalo</button><button id="vImagen" title="Mostrar tus imágenes en lugar de la grilla (pestaña Imágenes)">Imagen</button>
     </div>
     <button id="btnOcultar" class="btnGrilla sacar" title="Sacar o poner la grilla en la pantalla (tecla G u O)">⏏ Sacar grilla</button>
     <button id="btnPantalla" class="pri" title="Abre la ventana que se captura en OBS">📺 Abrir pantalla</button>
@@ -261,7 +261,7 @@ body.pantalla.transp{background:transparent}
       <div class="card" style="flex:2 1 640px;min-width:0">
         <div class="row">
           <span class="help">Ubicar:</span>
-          <div class="seg"><button id="ubCartel" class="on">Cartel de canchas</button><button id="ubZocalo">Zócalo</button></div>
+          <div class="seg"><button id="ubCartel" class="on">Cartel de canchas</button><button id="ubZocalo">Zócalo</button><button id="ubImagen">Imagen (en lugar de la grilla)</button></div>
           <span class="help">Arrastrá con el mouse el cartel, el zócalo o una imagen para moverlo.</span>
         </div>
         <div class="preview escenario" id="escenario"></div>
@@ -1159,7 +1159,13 @@ function svgZocaloBase(c, opt = {}) {
   return `${abreSVG()}${defs}${bg}<g transform="${trZocalo()}"><g>${anim}${z}</g></g>${imagenesSVG(opt, "zocalo")}</svg>`;
 }
 // lo que va al aire: cartel o zócalo
-const svgVista = (c, opt = {}) => (opt.vista || S.vista) === "zocalo" ? svgZocalo(c, opt) : svgCartel(c, opt);
+const svgVista = (c, opt = {}) => { const v = opt.vista || S.vista; return v === "zocalo" ? svgZocalo(c, opt) : v === "imagen" ? svgImagenes(opt) : svgCartel(c, opt) };
+// vista "Imagen": en lugar de la grilla o el zócalo, las imágenes marcadas "En lugar de la grilla"
+function svgImagenes(opt = {}) {
+  const bg = opt.sinFondo ? "" : fondoSVG();
+  if (opt.oculto) return unico(`${abreSVG()}${defsSVG()}${bg}</svg>`, "i");
+  return unico(`${abreSVG()}${defsSVG()}${bg}${imagenesSVG(opt, "imagen")}</svg>`, "i");
+}
 
 /* ---------- posición, tamaño e imágenes propias ---------- */
 const POS0 = { x: 0, y: 0, escala: 100 };
@@ -1346,12 +1352,12 @@ const EFECTOS = { fundido: "Fundido", abajo: "Bajar", izquierda: "Deslizar al co
 const durEfecto = () => ({ rapido: ".3s", normal: ".6s", lento: "1.1s" })[S.cfg.efVel] || ".6s";
 function pintarPantalla() {
   const c = carrera(S.aire);
-  const fondo = svgVista(c, { oculto: true }), cont = c ? svgVista(c, { sinFondo: true, sinSiempre: true }) : "";
+  const fondo = svgVista(c, { oculto: true }), cont = c || S.vista === "imagen" ? svgVista(c, { sinFondo: true, sinSiempre: true }) : "";
   const siempre = (S.cfg.imagenes || []).some(im => im.visible !== false && im.donde === "siempre") ? `${abreSVG()}${imagenesSVG({}, "-")}</svg>` : "";
   if (siempre !== pintarPantalla.ultImgs) { $("#pImgs").innerHTML = siempre; pintarPantalla.ultImgs = siempre }
   if (fondo !== pintarPantalla.ultFondo) { $("#pFondo").innerHTML = fondo; pintarPantalla.ultFondo = fondo }
   if (cont !== pintarPantalla.ultimo) { $("#pCont").innerHTML = cont; pintarPantalla.ultimo = cont }
-  const pc = $("#pCont"), cls = `efx ef-${S.cfg.efecto || "fundido"}` + (S.oculto || !c ? " fuera" : "");
+  const pc = $("#pCont"), cls = `efx ef-${S.cfg.efecto || "fundido"}` + (S.oculto || (!c && S.vista !== "imagen") ? " fuera" : "");
   if (pc.className !== cls) pc.className = cls;
   pc.style.setProperty("--dur", durEfecto());
   document.body.classList.toggle("transp", S.cfg.fondo === "transparente");
@@ -1426,6 +1432,7 @@ function iniciarEditor() {
   $("#btnOcultar").onclick = $("#btnGrilla2").onclick = toggleOculto;
   $("#vLista").onclick = () => ponerVista("lista");
   $("#vZocalo").onclick = () => ponerVista("zocalo");
+  $("#vImagen").onclick = () => { ponerVista("imagen"); if (!(S.cfg.imagenes || []).some(im => im.donde === "imagen" && im.visible !== false)) aviso("Todavía no hay imágenes para mostrar en lugar de la grilla.\nEn la pestaña 🖼 Imágenes cargá una y en \"Cuándo se muestra\" elegí \"En lugar de la grilla\".") };
   $("#btnPantalla").onclick = abrirPantalla;
   $("#btnDuplicar").onclick = duplicar;
   $("#btnLimpiar").onclick = async () => { const c = carrera(S.sel); if (c && await confirmar("¿Vaciar todas las canchas de esta carrera?")) { c.lanes = lanesVacias(S.cfg.canchas); c.texto = null; pintarTodo() } };
@@ -1628,13 +1635,13 @@ function pintarLista() {
 function pintarPreview() {
   const c = carrera(S.sel);
   const inf = infoLista(c);
-  const zoc = S.vista === "zocalo";
+  const zoc = S.vista === "zocalo" || S.vista === "imagen";
   $("#btnVideo").hidden = !(inf.D > 0) || zoc;
   $("#scrollInfo").hidden = !(inf.D > 0) || zoc;
   if (inf.D > 0) { const T = tiempos(inf.D); $("#scrollInfo").innerHTML = `Hay <b>${inf.n} canchas</b> y se ven ${S.cfg.visibles} a la vez: en la pantalla la lista <b>sube sola</b> y vuelve a empezar (cada vuelta dura ${Math.round(T.dur)} s). La imagen PNG muestra el comienzo de la lista.` }
   $("#preview").innerHTML = svgVista(c, { estatico: zoc });
-  $("#prevTit").textContent = zoc ? "Vista previa del zócalo" : "Vista previa (la que estás editando)";
-  $("#btnPNG2").textContent = zoc ? "⬇ Descargar el zócalo (PNG 1920×1080)" : "⬇ Descargar esta imagen (PNG 1920×1080)";
+  $("#prevTit").textContent = S.vista === "zocalo" ? "Vista previa del zócalo" : S.vista === "imagen" ? "Vista previa: tu imagen" : "Vista previa (la que estás editando)";
+  $("#btnPNG2").textContent = S.vista === "zocalo" ? "⬇ Descargar el zócalo (PNG 1920×1080)" : "⬇ Descargar esta imagen (PNG 1920×1080)";
   if ($("#v-config").classList.contains("on")) {
     const cc = c || ordenadas()[0] || ejemplo();
     $("#preview2").innerHTML = `<div class="capa">${svgVista(cc, { oculto: true, estatico: true })}</div><div class="capa efx ef-${S.cfg.efecto || "fundido"}" id="prevCont" style="--dur:${durEfecto()}">${svgVista(cc, { sinFondo: true, estatico: true })}</div>`;
@@ -1650,15 +1657,15 @@ function pintarAire() {
   $("#liveBadge").classList.toggle("off", !c || S.oculto);
   $("#liveBadge").textContent = S.oculto ? "OCULTO" : "AL AIRE";
   $("#liveTxt").textContent = c ? `${tituloCarrera(c)} · ${c.serie || ""}` : "nada";
-  const que = S.vista === "zocalo" ? "zócalo" : "grilla";
+  const que = S.vista === "zocalo" ? "zócalo" : S.vista === "imagen" ? "imagen" : "grilla";
   for (const b of [$("#btnOcultar"), $("#btnGrilla2")]) {
     b.textContent = S.oculto ? `▶ Poner ${que}` : `⏏ Sacar ${que}`;
     b.classList.toggle("poner", !!S.oculto); b.classList.toggle("sacar", !S.oculto);
     b.setAttribute("aria-pressed", String(!S.oculto));
   }
-  $("#vLista").classList.toggle("on", S.vista !== "zocalo"); $("#vZocalo").classList.toggle("on", S.vista === "zocalo");
+  $("#vLista").classList.toggle("on", !S.vista || S.vista === "lista"); $("#vZocalo").classList.toggle("on", S.vista === "zocalo"); $("#vImagen").classList.toggle("on", S.vista === "imagen");
 }
-function ponerVista(v) { S.vista = v; S.oculto = false; guardar(true); pintarAire(); pintarPreview(); toast(v === "zocalo" ? "En pantalla: zócalo" : "En pantalla: canchas") }
+function ponerVista(v) { S.vista = v; S.oculto = false; guardar(true); pintarAire(); pintarPreview(); toast(v === "zocalo" ? "En pantalla: zócalo" : v === "imagen" ? "En pantalla: tu imagen" : "En pantalla: canchas") }
 
 function pintarDatalists() {
   const clubes = new Set(S.cfg.clubes.split("\n").map(s => s.trim()).filter(Boolean));
@@ -1720,7 +1727,7 @@ function moverAire(d) {
 }
 function toggleOculto() {
   S.oculto = !S.oculto; guardar(true); pintarAire();
-  const que = S.vista === "zocalo" ? "Zócalo" : "Grilla";
+  const que = S.vista === "zocalo" ? "Zócalo" : S.vista === "imagen" ? "Imagen" : "Grilla";
   toast(S.oculto ? `${que} fuera de pantalla` : `${que} en pantalla`);
 }
 function abrirPantalla() {
@@ -2363,16 +2370,18 @@ function itemSel() {
 function pintarEscenario() {
   const st = $("#escenario"); if (!st) return;
   const c = carrera(S.sel) || carrera(S.aire) || ordenadas()[0] || ejemplo();
-  const vista = ubVista === "zocalo" ? "zocalo" : "lista", nomVista = vista === "zocalo" ? "zocalo" : "cartel";
+  const vista = ["zocalo", "imagen"].includes(ubVista) ? ubVista : "lista", nomVista = vista === "lista" ? "cartel" : vista;
   if (ubSel !== "grilla" && !itemSel()) ubSel = "grilla";
+  if (vista === "imagen" && ubSel === "grilla") { const pri = (S.cfg.imagenes || []).find(im => im.donde === "imagen" && im.visible !== false); if (pri) ubSel = pri.id }
   const imgs = (S.cfg.imagenes || []).filter(im => im.visible !== false && (im.donde === "siempre" || im.donde === nomVista));
   st.innerHTML = `<div class="capa">${svgVista(c, { vista, oculto: true, estatico: true })}</div>
-    <div class="capa movible ${ubSel === "grilla" ? "sel" : ""}" data-mover="grilla">${svgVista(c, { vista, sinFondo: true, estatico: true, sinImgs: true })}</div>` +
+    ${vista === "imagen" ? "" : `<div class="capa movible ${ubSel === "grilla" ? "sel" : ""}" data-mover="grilla">${svgVista(c, { vista, sinFondo: true, estatico: true, sinImgs: true })}</div>`}` +
     imgs.map(im => `<div class="capa movible ${ubSel === im.id ? "sel" : ""}" data-mover="${im.id}">${abreSVG()}${imagenSVG1(im)}</svg></div>`).join("");
-  $("#ubCartel").classList.toggle("on", vista !== "zocalo"); $("#ubZocalo").classList.toggle("on", vista === "zocalo");
+  $("#ubCartel").classList.toggle("on", vista === "lista"); $("#ubZocalo").classList.toggle("on", vista === "zocalo"); $("#ubImagen").classList.toggle("on", vista === "imagen");
+  if (vista === "imagen" && !imgs.length) st.insertAdjacentHTML("beforeend", `<p class="help" style="position:absolute;inset:auto 0 40% 0;text-align:center;color:#fff;font-size:16px;text-shadow:0 1px 3px #000">Cargá una imagen a la derecha y elegí <b>"En lugar de la grilla"</b>.</p>`);
   const it = itemSel();
   $("#ubNom").textContent = ubSel === "grilla" ? (vista === "zocalo" ? "el zócalo" : "el cartel") : "la imagen «" + (it?.nombre || "") + "»";
-  $("#ubEsc").min = ubSel === "grilla" ? 40 : 5; $("#ubEsc").max = ubSel === "grilla" ? 150 : 300;
+  $("#ubEsc").min = ubSel === "grilla" ? 40 : 5; $("#ubEsc").max = ubSel === "grilla" ? 150 : 400;
   $("#ubEsc").value = it?.escala ?? 100; $("#ubEscVal").textContent = Math.round(it?.escala ?? 100) + "%";
   pintarListaImgs();
 }
@@ -2386,6 +2395,7 @@ function pintarListaImgs() {
           <option value="siempre" ${im.donde === "siempre" ? "selected" : ""}>Siempre</option>
           <option value="cartel" ${im.donde === "cartel" ? "selected" : ""}>Solo con el cartel</option>
           <option value="zocalo" ${im.donde === "zocalo" ? "selected" : ""}>Solo con el zócalo</option>
+          <option value="imagen" ${im.donde === "imagen" ? "selected" : ""}>En lugar de la grilla</option>
         </select></span>
       <button class="sm" data-ver title="Mostrar u ocultar">${im.visible === false ? "🙈 Oculta" : "👁 Visible"}</button>
       <button class="sm bad" data-borrar title="Borrar imagen">🗑</button></div>`).join("")
@@ -2401,10 +2411,13 @@ function pintarListaImgs() {
 function guardarImgs() { guardar(true); pintarEscenario(); pintarPreview() }
 async function agregarImagenes(files) {
   for (const f of files) {
-    const src = await reducirImagen(f, 1000, "image/png");
+    const src = await reducirImagen(f, ubVista === "imagen" ? 1600 : 1000, "image/png");
     const dim = await new Promise(ok => { const i = new Image(); i.onload = () => ok({ w: i.naturalWidth, h: i.naturalHeight }); i.src = src });
     const escala = Math.min(100, 320 / Math.max(dim.w, dim.h) * 100);
-    const im = { id: uid(), nombre: f.name.replace(/\.[a-z0-9]+$/i, ""), src, w: dim.w, h: dim.h, escala: Math.round(escala), cx: W - 220, cy: 170, donde: "siempre", visible: true };
+    const enImagen = ubVista === "imagen";
+    const im = enImagen
+      ? { id: uid(), nombre: f.name.replace(/\.[a-z0-9]+$/i, ""), src, w: dim.w, h: dim.h, escala: Math.round(Math.min(W * .8 / dim.w, H * .8 / dim.h) * 100), cx: W / 2, cy: H / 2, donde: "imagen", visible: true }
+      : { id: uid(), nombre: f.name.replace(/\.[a-z0-9]+$/i, ""), src, w: dim.w, h: dim.h, escala: Math.round(escala), cx: W - 220, cy: 170, donde: "siempre", visible: true };
     (S.cfg.imagenes = S.cfg.imagenes || []).push(im); ubSel = im.id;
   }
   if (JSON.stringify(S).length > 4.5e6) aviso("Ojo: las imágenes ocupan mucho lugar y puede que no se guarden. Usá imágenes más chicas o borrá alguna.");
@@ -2430,6 +2443,7 @@ function iniciarEscenario() {
   st.addEventListener("pointerup", soltar); st.addEventListener("pointercancel", soltar);
   $("#ubCartel").onclick = () => { ubVista = "lista"; ubSel = "grilla"; pintarEscenario() };
   $("#ubZocalo").onclick = () => { ubVista = "zocalo"; ubSel = "grilla"; pintarEscenario() };
+  $("#ubImagen").onclick = () => { ubVista = "imagen"; ubSel = "grilla"; pintarEscenario() };
   $("#ubEsc").oninput = () => { const it = itemSel(); if (!it) return; it.escala = +$("#ubEsc").value; $("#ubEscVal").textContent = it.escala + "%"; clearTimeout(iniciarEscenario.t); iniciarEscenario.t = setTimeout(guardarImgs, 60) };
   $("#ubCentrar").onclick = () => {
     const it = itemSel(); if (!it) return;
