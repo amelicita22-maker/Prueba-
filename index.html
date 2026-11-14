@@ -74,6 +74,7 @@ aside .top{padding:8px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px sol
 .sepDia{position:sticky;top:0;z-index:1;background:#0b2540;color:#ffd166;font-weight:800;letter-spacing:.12em;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px}
 #filtroDia{width:100%}
 #filtroDia button{flex:1;padding:4px 6px;font-size:12px}
+.item .t .circ{color:#ffd166;font-weight:700;font-size:11px;letter-spacing:.06em}
 .item .t .dia{color:var(--txt);font-weight:600}
 .item .n{font-size:11px;color:var(--muted)}
 section.view{flex:1;overflow:auto;padding:12px;display:none}
@@ -134,6 +135,29 @@ body.pantalla #pantalla{display:block;position:fixed;inset:0}
 #pantalla > div{position:absolute;inset:0}
 .efx{transition:opacity var(--dur,.6s) ease,transform var(--dur,.6s) cubic-bezier(.2,.8,.2,1),clip-path var(--dur,.6s) ease,filter var(--dur,.6s) ease}
 .efx.ef-fundido.fuera{opacity:0}
+.efx.ef-arriba.fuera{transform:translateY(-105%)}
+.efx.ef-derecha.fuera{transform:translateX(105%)}
+.efx.ef-diagonalMov.fuera{transform:translate(-40%,40%);opacity:0}
+.efx.ef-acercar.fuera{transform:scale(1.6);opacity:0}
+.efx.ef-rebote{transition-timing-function:cubic-bezier(.34,1.7,.5,1)}
+.efx.ef-rebote.fuera{transform:translateY(110%) scale(.9);transition-timing-function:cubic-bezier(.5,-.6,.7,.4)}
+.efx.ef-elastico{transition-timing-function:cubic-bezier(.34,1.56,.64,1)}
+.efx.ef-elastico.fuera{transform:scaleX(0);opacity:.2}
+.efx.ef-aplastar.fuera{transform:scaleY(0)}
+.efx.ef-tv{transition:transform var(--dur,.6s) cubic-bezier(.6,0,.4,1),filter var(--dur,.6s) ease,opacity var(--dur,.6s) ease}
+.efx.ef-tv.fuera{transform:scale(1.3,.004);filter:brightness(4);opacity:0}
+.efx.ef-brillo.fuera{filter:brightness(5) blur(6px);opacity:0}
+.efx.ef-cortinaCentro{clip-path:inset(0 0 0 0)}
+.efx.ef-cortinaCentro.fuera{clip-path:inset(0 50% 0 50%)}
+.efx.ef-telon{clip-path:inset(0 0 0 0)}
+.efx.ef-telon.fuera{clip-path:inset(100% 0 0 0)}
+.efx.ef-circulo{clip-path:circle(75% at 50% 50%)}
+.efx.ef-circulo.fuera{clip-path:circle(0% at 50% 50%)}
+.efx.ef-diagonal{clip-path:polygon(0 0,150% 0,100% 100%,-50% 100%)}
+.efx.ef-diagonal.fuera{clip-path:polygon(0 0,0 0,-50% 100%,-50% 100%)}
+.efx.ef-volteo{transform-origin:50% 50%}
+.efx.ef-volteo.fuera{transform:perspective(1400px) rotateY(90deg);opacity:0}
+.efx.ef-espiral.fuera{transform:rotate(-200deg) scale(0);opacity:0}
 .efx.ef-abajo.fuera{transform:translateY(105%)}
 .efx.ef-izquierda.fuera{transform:translateX(-105%)}
 .efx.ef-zoom.fuera{opacity:0;transform:scale(.5)}
@@ -329,6 +353,7 @@ body.pantalla.transp{background:transparent}
           <label style="width:90px" title="Número de carrera del cronograma. Vacío = el número de la prueba">N° carrera
             <input id="inNum" type="number" min="1" inputmode="numeric">
           </label>
+          <label style="width:110px;flex-direction:row;align-items:center;gap:6px;padding-bottom:8px" title="Regata de circuito: los números son dorsales (se marca sola si hay un número de 10 en adelante)"><input type="checkbox" id="inCirc" style="width:auto"> Circuito</label>
           <label style="width:120px" title="Día de la carrera (aparece en el cartel y el zócalo)">Día
             <input id="inDia" list="dlDias" placeholder="(ninguno)">
           </label>
@@ -829,7 +854,17 @@ function ordenadas() {
   });
 }
 function lanesVacias(n) { return Array.from({ length: n }, () => ({ p: "", c: "" })) }
-function ajustarLanes(c) { while (c.lanes.length < S.cfg.canchas) c.lanes.push({ p: "", c: "" }) }
+function ajustarLanes(c) { if (c.circuito) return; while (c.lanes.length < S.cfg.canchas) c.lanes.push({ p: "", c: "" }) }
+// Pista: andariveles 1 al 9. Circuito: si aparece un número de 10 en adelante, los números son dorsales
+const DESDE_CIRCUITO = 10;
+const numLane = (c, l, i) => c.circuito ? (l.d ?? "–") : i + 1;      // "–" = competidor de circuito sin dorsal
+const lanesVis = c => c.circuito ? c.lanes : c.lanes.slice(0, S.cfg.canchas);
+// lista de {n, p, c} → carga la carrera como pista o como circuito
+function ponerLanes(c, items) {
+  const circ = items.some(x => !x.sn && +x.n >= DESDE_CIRCUITO);
+  if (circ) { c.circuito = true; c.lanes = items.map(x => ({ p: x.p || "", c: x.c || "", d: x.sn || !(+x.n > 0) ? null : +x.n })) }
+  else { delete c.circuito; c.lanes = lanesVacias(S.cfg.canchas); items.forEach(x => { if (x.n >= 1 && x.n <= S.cfg.canchas) c.lanes[x.n - 1] = { p: x.p || "", c: x.c || "" } }) }
+}
 // Dentro de claude.ai se usa la descarga con confirmación; abierto como archivo, un link normal.
 let dlCap;
 async function descargar(nombre, contenido, tipo) {
@@ -882,14 +917,14 @@ function cortar(txt, fs, max) {
 }
 function lineasCarrera(c, fs, max) {
   const out = [];
-  c.lanes.slice(0, S.cfg.canchas).forEach((l, i) => {
-    const p = U(l.p).trim(), cl = U(l.c).trim();
-    if (!p && !cl) { if (S.cfg.vacias) out.push(String(i + 1)); return }
+  lanesVis(c).forEach((l, i) => {
+    const p = U(l.p).trim(), cl = U(l.c).trim(), nn = numLane(c, l, i);
+    if (!p && !cl) { if (S.cfg.vacias && !c.circuito) out.push(String(nn)); return }
     const sep = S.cfg.sep || " - ";
-    const full = `${i + 1} ${p}${p && cl ? sep : ""}${cl}`;
+    const full = `${nn} ${p}${p && cl ? sep : ""}${cl}`;
     if (ancho(full, fs) <= max) { out.push(full); return }
     // como en la tele: palistas en una línea y el club abajo
-    const a = `${i + 1} ${p}${p && cl ? sep.trimEnd() : ""}`;
+    const a = `${nn} ${p}${p && cl ? sep.trimEnd() : ""}`;
     out.push(...cortar(a, fs, max));
     if (cl) out.push(...cortar(cl, fs, max));
   });
@@ -1061,7 +1096,7 @@ function svgZocaloBase(c, opt = {}) {
   if (!c || opt.oculto) return `${abreSVG()}${defs}${bg}</svg>`;
   const I = infoCarrera(c);
   const linea1 = [I.cat, I.rama].filter(Boolean).join(" ");
-  const detalles = [...I.chips, I.serie, I.n ? I.n + (I.n === 1 ? " EMBARCACIÓN" : " EMBARCACIONES") : ""].filter(Boolean);
+  const detalles = [...I.chips, c.circuito ? "CIRCUITO" : "", I.serie, I.n ? I.n + (I.n === 1 ? " EMBARCACIÓN" : " EMBARCACIONES") : ""].filter(Boolean);
   const x0 = 110, base = H - 70, LS = 150;
   const maxTexto = cf.logo ? 1080 : 1250;
   let z = "", fin = x0;          // fin: borde derecho, para ubicar el logo
@@ -1217,7 +1252,7 @@ function listaDe(c, bx, bw, lY, lH, P = paleta(S.cfg.modelo)) {
   const cf = S.cfg, vis = Math.max(3, +cf.visibles || 10);
   if (cf.estilo !== "linea") return escalonadoSVG(c, bx, bw, lY, lH, vis, P);
   const max = bw - 100, padT = 50, padB = 40, avail = lH - padT - padB;
-  const top = +cf.font || 40, filled = c.lanes.slice(0, cf.canchas).filter(l => l.p || l.c || cf.vacias).length;
+  const top = +cf.font || 40, filled = lanesVis(c).filter(l => l.p || l.c || (cf.vacias && !c.circuito)).length;
   let fs, lines, lh, D = 0;
   if (filled > vis) {
     lh = avail / vis; fs = Math.min(top, Math.floor(lh / 1.45));
@@ -1235,8 +1270,8 @@ function listaDe(c, bx, bw, lY, lH, P = paleta(S.cfg.modelo)) {
 // Cada cancha en un bloque: número (recuadro) · competidor(es) · institución, de arriba hacia abajo
 function escalonadoSVG(c, bx, bw, lY, lH, vis, P = paleta(S.cfg.modelo)) {
   const cf = S.cfg, padT = 34, padB = 30, avail = lH - padT - padB;
-  const lanes = c.lanes.slice(0, cf.canchas).map((l, i) => ({ n: i + 1, p: U(l.p).trim(), c: U(l.c).trim() }))
-    .filter(l => l.p || l.c || cf.vacias);
+  const lanes = lanesVis(c).map((l, i) => ({ n: numLane(c, l, i), p: U(l.p).trim(), c: U(l.c).trim() }))
+    .filter(l => l.p || l.c || (cf.vacias && !c.circuito));
   if (!lanes.length) return { svg: "", D: 0, n: 0 };
   const top = Math.max(18, +cf.font || 40);
   const medir = (fs, apilar) => {
@@ -1291,13 +1326,13 @@ function escalonadoSVG(c, bx, bw, lY, lH, vis, P = paleta(S.cfg.modelo)) {
 // número de cancha según el modelo
 function badgeNum(P, n, x, cy, w, h, fs) {
   const g = glowAttr(P);
-  const t = col => `<text x="${x + w / 2}" y="${cy + fs * .36}" font-size="${fs * (n > 9 ? .9 : 1.05)}" text-anchor="middle" fill="${col}"${P.glow ? g : sombraAttr(P)}>${n}</text>`;
+  const t = col => `<text x="${x + w / 2}" y="${cy + fs * .36}" font-size="${fs * (n > 999 ? .58 : n > 99 ? .72 : n > 9 ? .9 : 1.05)}" text-anchor="middle" fill="${col}"${P.glow ? g : sombraAttr(P)}>${n}</text>`;
   const r = Math.min(w, h) / 2;
   switch (P.badge) {
     case "circulo": return `<circle cx="${x + w / 2}" cy="${cy}" r="${r}" fill="${P.num}"/>` + t(P.numTxt);
     case "aro": return `<circle cx="${x + w / 2}" cy="${cy}" r="${r - 2}" fill="none" stroke="${P.num}" stroke-width="3"${g}/>` + t(P.numTxt);
     case "inclinado": { const k = h * .22; return `<polygon points="${x + k},${cy - h / 2} ${x + w + k},${cy - h / 2} ${x + w - k},${cy + h / 2} ${x - k},${cy + h / 2}" fill="${P.num}"/>` + t(P.numTxt) }
-    case "simple": return `<text x="${x + w / 2}" y="${cy + fs * .4}" font-size="${fs * (n > 9 ? 1.05 : 1.3)}" text-anchor="middle" fill="${P.numTxt}">${n}</text><line x1="${x + w + 6}" x2="${x + w + 6}" y1="${cy - h / 2 + 4}" y2="${cy + h / 2 - 4}" stroke="${P.numTxt}" stroke-width="3"/>`;
+    case "simple": return `<text x="${x + w / 2}" y="${cy + fs * .4}" font-size="${fs * (n > 999 ? .62 : n > 99 ? .8 : n > 9 ? 1.05 : 1.3)}" text-anchor="middle" fill="${P.numTxt}">${n}</text><line x1="${x + w + 6}" x2="${x + w + 6}" y1="${cy - h / 2 + 4}" y2="${cy + h / 2 - 4}" stroke="${P.numTxt}" stroke-width="3"/>`;
     case "cuadro": return `<rect x="${x}" y="${cy - h / 2}" width="${w}" height="${h}" rx="4" fill="${P.num}"/>` + t(P.numTxt);
     default: return `<rect x="${x}" y="${cy - h / 2}" width="${w}" height="${h}" rx="${h * .22}" fill="${P.num}"/>` + t(P.numTxt);
   }
@@ -1357,7 +1392,13 @@ function nombreArchivo(c, vista) {
 /* ================= MODO PANTALLA ================= */
 const esPantalla = location.hash === "#pantalla" || /\/pantalla$/.test(location.pathname);
 const enServidorLocal = /^https?:$/.test(location.protocol) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-const EFECTOS = { fundido: "Fundido", abajo: "Bajar", izquierda: "Deslizar al costado", zoom: "Zoom", cortina: "Cortina", persiana: "Persiana", giro: "Giro 3D", desenfoque: "Desenfoque", corte: "Corte seco" };
+const EFECTOS = {
+  fundido: "Fundido", corte: "Corte seco", desenfoque: "Desenfoque", brillo: "Destello blanco",
+  abajo: "Bajar", arriba: "Subir", izquierda: "Deslizar a la izquierda", derecha: "Deslizar a la derecha", diagonalMov: "Deslizar en diagonal",
+  zoom: "Achicar", acercar: "Agrandar y desaparecer", rebote: "Rebote", elastico: "Elástico (de costado)", aplastar: "Aplastar (de arriba)", tv: "Apagado de TV",
+  cortina: "Cortina", cortinaCentro: "Cortina desde el centro", persiana: "Persiana", telon: "Telón (de abajo)", circulo: "Círculo", diagonal: "Barrido en diagonal",
+  giro: "Giro 3D (vuelco)", volteo: "Volteo (de costado)", espiral: "Espiral"
+};
 const durEfecto = () => ({ rapido: ".3s", normal: ".6s", lento: "1.1s" })[S.cfg.efVel] || ".6s";
 function pintarPantalla() {
   const c = carrera(S.aire);
@@ -1419,6 +1460,13 @@ function iniciarEditor() {
   pintarFilas();
   $("#selPrueba").onchange = () => { const c = carrera(S.sel); if (!c) return; c.pruebaId = $("#selPrueba").value; marcarManual(c); cambio() };
   $("#inSerie").oninput = () => { const c = carrera(S.sel); if (!c) return; c.serie = $("#inSerie").value; marcarManual(c); cambio() };
+  $("#inCirc").onchange = () => {
+    const c = carrera(S.sel); if (!c) return;
+    const items = c.lanes.map((l, i) => ({ n: numLane(c, l, i), p: l.p, c: l.c })).filter(x => x.p || x.c);
+    if ($("#inCirc").checked) { c.circuito = true; c.lanes = items.map(x => ({ p: x.p, c: x.c, d: typeof x.n === "number" ? x.n : null })) }
+    else { delete c.circuito; c.lanes = lanesVacias(S.cfg.canchas); items.forEach((x, k) => { const i = x.n >= 1 && x.n <= S.cfg.canchas && !(c.lanes[x.n - 1].p || c.lanes[x.n - 1].c) ? x.n - 1 : c.lanes.findIndex(l => !l.p && !l.c); if (i >= 0) c.lanes[i] = { p: x.p, c: x.c } }) }
+    c.texto = null; marcarManual(c); pintarTodo();
+  };
   $("#inDia").oninput = () => {
     const c = carrera(S.sel); if (!c) return; const v = $("#inDia").value.trim();
     if (!v) { delete c.dia; c.diaN = 0 } else {
@@ -1554,15 +1602,18 @@ function pintarSelPrueba() {
     .map(p => `<option value="${p.id}">${esc(tituloPrueba(p))}</option>`).join("");
 }
 
-function pintarFilas() {
-  const n = S.cfg.canchas;
+// la tabla se rehace solo si cambian los números de las filas (andariveles o dorsales)
+function firmaFilas(cc) { return cc?.circuito ? "c:" + cc.lanes.map(l => l.d).join(",") : "p:" + S.cfg.canchas }
+function pintarFilas(cc, sinEditor) {
+  const n = cc?.circuito ? Math.max(cc.lanes.length, 1) : S.cfg.canchas;
+  pintarFilas.sig = firmaFilas(cc);
   $("#lanes tbody").innerHTML = Array.from({ length: n }, (_, i) =>
-    `<tr><td class="c">${i + 1}</td>
+    `<tr><td class="c">${cc?.circuito ? (cc.lanes[i]?.d ?? "–") : i + 1}</td>
      <td><input data-i="${i}" data-k="p" list="dlPalistas" autocomplete="off" placeholder="APELLIDO NOMBRE / APELLIDO NOMBRE"></td>
      <td><input data-i="${i}" data-k="c" list="dlClubes" autocomplete="off" placeholder="Club"></td></tr>`).join("");
   document.querySelectorAll("#lanes input").forEach(inp => {
     inp.oninput = () => {
-      const c = carrera(S.sel); if (!c) return; ajustarLanes(c);
+      const c = carrera(S.sel); if (!c) return; ajustarLanes(c); if (!c.lanes[inp.dataset.i]) return;
       c.lanes[inp.dataset.i][inp.dataset.k] = inp.value; c.texto = null; $("#datos").value = textoDe(c); pintarSeparado(); marcarManual(c); cambio();
     };
     inp.onchange = () => { // autocompletar club si el palista ya corrió
@@ -1578,7 +1629,7 @@ function pintarFilas() {
     };
   });
   document.documentElement.style.setProperty("--tt", S.cfg.may ? "uppercase" : "none");
-  pintarEditor();
+  if (!sinEditor) pintarEditor();
 }
 
 function clubDe(pal) {
@@ -1604,11 +1655,13 @@ function pintarEditor() {
   if (document.activeElement !== $("#datos")) $("#datos").value = c.texto ?? textoDe(c);
   pintarSeparado();
   ajustarLanes(c);
+  $("#inCirc").checked = !!c.circuito;
+  if (pintarFilas.sig !== firmaFilas(c) && !document.activeElement?.closest?.("#lanes")) pintarFilas(c, true);
   $("#selPrueba").value = c.pruebaId; $("#inSerie").value = c.serie || "";
   if (document.activeElement !== $("#inNum")) $("#inNum").value = c.num ?? "";
   if (document.activeElement !== $("#inDia")) $("#inDia").value = c.dia || ""; $("#inNum").placeholder = prueba(c.pruebaId)?.num ?? "";
   document.querySelectorAll("#lanes input").forEach(i => {
-    const v = c.lanes[i.dataset.i][i.dataset.k]; if (i !== document.activeElement || i.value !== v) i.value = v;
+    const v = c.lanes[i.dataset.i]?.[i.dataset.k] ?? ""; if (i !== document.activeElement || i.value !== v) i.value = v;
   });
 }
 
@@ -1633,7 +1686,7 @@ function pintarLista() {
     const p = prueba(c.pruebaId); const n = c.lanes.filter(x => x.p || x.c).length;
     const sep = dias.length >= 2 && (c.dia || "") !== diaAnt ? `<div class="sepDia">${esc((c.dia || "Sin día").toUpperCase())}</div>` : ""; diaAnt = c.dia || "";
     return sep + `<div class="item ${c.id === S.sel ? "sel" : ""} ${c.id === S.aire ? "live" : ""}" data-id="${c.id}">
-      <div class="t"><b>${esc(tituloCarrera(c) || "(sin prueba)")}</b><small>${c.dia ? `<span class="dia">${esc(c.dia)}</span> · ` : ""}${esc(c.serie || "—")}</small></div>
+      <div class="t"><b>${esc(tituloCarrera(c) || "(sin prueba)")}</b><small>${c.dia ? `<span class="dia">${esc(c.dia)}</span> · ` : ""}${c.circuito ? '<span class="circ">CIRCUITO</span> · ' : ""}${esc(c.serie || "—")}</small></div>
       <span class="n">${c.manual && origenConDrive(c) ? '<span title="Corregida a mano: no se pisa al actualizar desde Drive">✏️</span> ' : ""}${n} 🛶</span>
       <button class="sm" data-aire="${c.id}" title="Mandar al aire">▶</button></div>`;
   }).join("") : `<p class="help" style="padding:10px">${S.carreras.length ? "Nada coincide con la búsqueda." : "Todavía no hay carreras. Tocá <b>+ Serie</b> para empezar."}</p>`;
@@ -1777,13 +1830,14 @@ function parseEscalonado(lineas, conHeaders) {
     let { n, items, club } = cur; const clubs = club ? [club] : [], noms = [];
     items.forEach(t => (esClub(t, conocidos) ? clubs : noms).push(t));
     if (!clubs.length && noms.length >= 2) clubs.push(noms.pop());
-    ev.push({ n, p: noms.join("/").replace(/\s*\/\s*/g, "/"), c: clubs.join(" - ") });
+    ev.push({ n, sn: cur.sn, p: noms.join("/").replace(/\s*\/\s*/g, "/"), c: clubs.join(" - ") });
     auto = n + 1; cur = null;
   };
   for (let raw of lineas) {
     const t = raw.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim(); if (!t) continue;
-    const m = /^(\d{1,2})\s*(?:[°º.)\-:]\s*)?(.*)$/.exec(t);
-    const num = m && +m[1] >= 1 && +m[1] <= MAX_CANCHAS && (!m[2] || /^\p{L}/u.test(m[2])) ? +m[1] : null;
+    const sinDorsal = /^(s\/n|–)(?:\s+(.*))?$/i.exec(t);
+    const m = sinDorsal ? [t, "0", sinDorsal[2] || ""] : /^(\d{1,4})\s*(?:[°º.)\-:]\s*)?(.*)$/.exec(t);
+    const num = sinDorsal ? 0 : m && +m[1] >= 1 && +m[1] <= 9999 && (!m[2] || /^\p{L}/u.test(m[2])) ? +m[1] : null;
     // "29- CADETES CABALLEROS K2 500" es un título, no la cancha 29
     const titulo = esEncabezado(t) && (!num || (() => { const h = parseEncabezado(t); return !!(h.serie || (h.cat && matchPrueba(h.cat))) })());
     if (titulo && conHeaders) { cerrar(); ev.push({ h: t }); continue }
@@ -1792,7 +1846,7 @@ function parseEscalonado(lineas, conHeaders) {
     const k = resto.search(/\s[-–—]\s/);
     let nom = k >= 0 ? resto.slice(0, k).trim() : resto, club = k >= 0 ? resto.slice(k + 3).trim() : "";
     if (k >= 0 && esClub(nom, conocidos)) { nom = ""; club = resto }   // "CLUB A - CLUB B": todo es institución
-    if (num != null || (k >= 0 && nom && cur && (cur.items.length || cur.club))) { cerrar(); cur = { n: num ?? auto, items: [], club: "" } }
+    if (num != null || (k >= 0 && nom && cur && (cur.items.length || cur.club))) { cerrar(); cur = num === 0 ? { n: auto, sn: true, items: [], club: "" } : { n: num ?? auto, items: [], club: "" } }
     if (!cur) cur = { n: auto, items: [], club: "" };
     if (nom) cur.items.push(nom);
     if (club) cur.club = cur.club ? cur.club + " - " + club : club;
@@ -1802,17 +1856,14 @@ function parseEscalonado(lineas, conHeaders) {
 }
 function aplicarTexto(c) {
   const ev = parseEscalonado(c.texto.split("\n"), false).filter(e => !e.h);
-  const maxN = Math.max(0, ...ev.map(e => e.n));
-  if (maxN > S.cfg.canchas && maxN <= MAX_CANCHAS) { S.cfg.canchas = maxN; S.carreras.forEach(ajustarLanes); pintarFilas() }
-  c.lanes = lanesVacias(S.cfg.canchas);
-  ev.forEach(e => { if (e.n <= S.cfg.canchas) c.lanes[e.n - 1] = { p: e.p, c: e.c } });
+  ponerLanes(c, ev);
 }
 function textoDe(c) {
-  return c.lanes.map((l, i) => (l.p || l.c) ? [i + 1, l.p, l.c].filter(x => x !== "").join("\n") : "").filter(Boolean).join("\n");
+  return c.lanes.map((l, i) => (l.p || l.c) ? [c.circuito && l.d == null ? "s/n" : numLane(c, l, i), l.p, l.c].filter(x => x !== "").join("\n") : "").filter(Boolean).join("\n");
 }
 function pintarSeparado() {
   const c = carrera(S.sel);
-  const filas = c ? c.lanes.map((l, i) => ({ n: i + 1, ...l })).filter(l => l.p || l.c) : [];
+  const filas = c ? c.lanes.map((l, i) => ({ ...l, n: numLane(c, l, i) })).filter(l => l.p || l.c) : [];
   $("#separado").innerHTML = filas.length ? filas.map(l => `<div class="sep"><span class="num">${l.n}</span><div>
       ${l.p ? l.p.split("/").map(x => `<div class="comp">${esc(U(x.trim()))}</div>`).join("") : `<div class="falta">falta competidor</div>`}
       ${l.c ? `<div class="inst">${esc(U(l.c))}</div>` : `<div class="falta">sin institución</div>`}</div></div>`).join("")
@@ -1842,7 +1893,7 @@ function plantilla() {
 }
 function exportarCSV() {
   let t = "Prueba;Serie;Cancha;Palistas;Club;Titulo\r\n";
-  ordenadas().forEach(c => { const p = prueba(c.pruebaId); c.lanes.forEach((l, i) => { if (l.p || l.c) t += [numCarrera(c), c.serie, i + 1, l.p, l.c, tituloCarrera(c)].map(csvCampo).join(";") + "\r\n" }) });
+  ordenadas().forEach(c => { const p = prueba(c.pruebaId); c.lanes.forEach((l, i) => { if (l.p || l.c) t += [numCarrera(c), c.serie, numLane(c, l, i), l.p, l.c, tituloCarrera(c)].map(csvCampo).join(";") + "\r\n" }) });
   descargar("canchas-cargadas.csv", "﻿" + t, "text/csv");
 }
 
@@ -1857,7 +1908,7 @@ function capacidad(txt) { const m = /\b[KCV][\s-]?([1-4])\b/.exec(norm(txt)); re
 const G = { rows: [], roles: [], header: false, manual: false, groups: [] };
 const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/["“”'´`]/g, "").replace(/\s+/g, " ").trim();
 const RX_SERIE = /\b(SEMI\s*FINAL|SEMIFINAL|SEMI|FINAL|SERIE|HEAT|CONTRARRELOJ|REPECHAJE)\b\s*(?:N[°º]?\s*)?(\d{1,2}|[A-D]\b)?/;
-const enteroCancha = v => { const m = /^(\d{1,2})[°º.)]?$/.exec(String(v || "").trim()); return m && +m[1] >= 1 && +m[1] <= 60 ? +m[1] : null };
+const enteroCancha = v => { const m = /^(\d{1,4})[°º.)]?$/.exec(String(v || "").trim()); return m && +m[1] >= 1 && +m[1] <= 9999 ? +m[1] : null };
 
 function tokens(s) {
   const out = new Set();
@@ -2205,13 +2256,14 @@ function gConstruir() {
   // "SOLARI SANTIAGO - USSOMOREL IVO" en un K2 → "SOLARI SANTIAGO/USSOMOREL IVO"
   const tripulacion = (pals, cap) => pals.map(x => cap > 1 ? x.split(/\s*[-–]\s*|\s*\/\s*/).map(y => y.trim()).filter(Boolean).join("/") : x.trim()).join("/");
   const lane = (n, p, c) => {
-    g = grupo(); if (!n) n = g.auto; g.auto = n + 1;
-    last = g.lanes[n] = { p: p || "", c: c || "" };
+    g = grupo(); const sn = !n; if (!n) { n = g.auto; while (n in g.lanes) n++ } g.auto = n + 1;
+    if (!(n in g.lanes)) (g.orden = g.orden || []).push(n);
+    last = g.lanes[n] = { p: p || "", c: c || "", sn };
   };
   if (G.roles.length === 1 && G.roles[0] === "texto") {
     for (const e of parseEscalonado(G.rows.map(r => r[0]), true)) {
       if (e.h) { const h = parseEncabezado(e.h); if (h.num != null || h.cat) { ctx.ref = { num: h.num, cat: h.cat }; ctx.serie = h.serie || null } else if (h.serie) ctx.serie = h.serie; continue }
-      lane(e.n, e.p, e.c);
+      lane(e.sn ? null : e.n, e.p, e.c);
     }
     G.groups = [...groups.values()].filter(x => Object.keys(x.lanes).length);
     return;
@@ -2295,8 +2347,8 @@ function gPintar() {
     return `<div class="card" style="background:var(--panel2);margin-bottom:8px" data-k="${k}">
       <div class="row"><label class="grow">Prueba ${selP(g)}</label>
       <label style="width:170px">Serie <input data-g="serie" list="dlSeries" value="${esc(g.ref ? g.serie : g.serie)}" placeholder="${esc(g.ref ? "" : $("#gSerie").value)}"></label>
-      <span class="help" style="padding-bottom:8px">${diaTxt}${ns.length} canchas${existe ? " · <b style='color:var(--warn)'>ya existe</b>" : " · nueva"}${renumTxt(g, pid)}</span></div>
-      <table style="font-size:13px">${ns.map(n => `<tr><td class="c" style="font-size:14px;width:30px">${n}</td><td>${esc(g.lanes[n].p) || "<i class='help'>—</i>"}</td><td>${esc(g.lanes[n].c) || "<i class='help'>sin club</i>"}</td></tr>`).join("")}</table></div>`;
+      <span class="help" style="padding-bottom:8px">${diaTxt}${ns.some(n => n >= DESDE_CIRCUITO && !g.lanes[n].sn) ? "<b style='color:#ffd166'>🔁 CIRCUITO</b> · " + ns.length + " competidores" : ns.length + " canchas"}${existe ? " · <b style='color:var(--warn)'>ya existe</b>" : " · nueva"}${renumTxt(g, pid)}</span></div>
+      <table style="font-size:13px">${(g.orden || ns).map(n => `<tr><td class="c" style="font-size:14px;width:30px">${n}</td><td>${esc(g.lanes[n].p) || "<i class='help'>—</i>"}</td><td>${esc(g.lanes[n].c) || "<i class='help'>sin club</i>"}</td></tr>`).join("")}</table></div>`;
   }).join("") || `<p class="help">No encontré canchas en lo que pegaste. Revisá en el paso 1 que haya una columna "Cancha" y una "Palista".</p>`;
   $("#gResumen").textContent = `${G.groups.length} carrera(s), ${total} canchas`;
   $("#gRes").querySelectorAll("[data-k]").forEach(d => {
@@ -2330,10 +2382,8 @@ function gCargar(opts = {}) {
     if (num != null) c.num = num;
     c.texto = null; c.origen = imp.id; delete c.manual;
     if (g.dia) { c.dia = g.dia; c.diaN = g.diaN } else { delete c.dia; delete c.diaN }
-    for (const [n, l] of Object.entries(g.lanes)) {
-      if (+n > S.cfg.canchas) { S.cfg.canchas = +n; S.carreras.forEach(ajustarLanes) }
-      ajustarLanes(c); c.lanes[n - 1] = { p: l.p, c: l.c || clubDe(l.p) }; canchas++;
-    }
+    const items = (g.orden || Object.keys(g.lanes).map(Number)).map(n => ({ n, sn: g.lanes[n].sn, p: g.lanes[n].p, c: g.lanes[n].c || clubDe(g.lanes[n].p) }));
+    ponerLanes(c, items); canchas += items.length;
     c.claveOrigen = (g.dia || "") + "|" + (num ?? "") + "|" + norm(serie) + "|" + p.id;
     primera = primera || c;
   }
