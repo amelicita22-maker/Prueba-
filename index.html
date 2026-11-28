@@ -6,67 +6,94 @@
 <title>La Isla Kayaks · Alquileres</title>
 <meta name="description" content="Alquiler de kayaks y botes a pedal. Turnos de 40 minutos.">
 <link rel="icon" href="logo.png">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
-  :root{--ink:#111;--muted:#6b6b6b;--sun:#f6b300;--sea:#1aa7e0;--green:#1fa356;--bg:#fff;--line:#eee}
+  :root{--ink:#111;--sun:#ffc21a;--orange:#ff9a1f;--sea:#14a3dd;--deep:#0b6fa8;--green:#1fa356}
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
-  .wrap{max-width:880px;margin:0 auto;padding:0 20px}
-  header{min-height:88vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:28px;padding:40px 0}
-  header img{width:min(520px,90%);height:auto}
-  header p{color:var(--muted);font-size:1.1rem}
-  .btn{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;padding:14px 28px;border-radius:999px;font-weight:600}
-  .btn:hover{background:var(--sea)}
-  .wave{height:6px;background:linear-gradient(90deg,var(--sea),var(--green))}
-  section{padding:72px 0}
-  h2{font-size:1.8rem;font-weight:800;text-align:center;margin-bottom:8px}
-  .sub{text-align:center;color:var(--muted);margin-bottom:40px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
-  .card{border:1px solid var(--line);border-radius:16px;padding:28px;text-align:center}
-  .card h3{font-weight:600;font-size:1.05rem}
-  .card .price{font-size:2.2rem;font-weight:800;margin:10px 0 2px}
-  .card .price span{font-size:1rem;color:var(--muted);font-weight:400}
-  .card small{color:var(--muted)}
-  .card.top{border-color:var(--sun);box-shadow:0 0 0 2px var(--sun) inset}
-  .cta{text-align:center}
-  footer{border-top:1px solid var(--line);padding:24px 0;text-align:center;color:var(--muted);font-size:.9rem}
+  html{scroll-behavior:smooth}
+  body{font-family:Inter,system-ui,sans-serif;color:var(--ink);line-height:1.5;background:var(--deep)}
+  .wrap{max-width:900px;margin:0 auto;padding:0 20px}
+
+  /* HERO: atardecer */
+  header{position:relative;min-height:92vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:26px;padding:60px 20px 140px;overflow:hidden;
+    background:radial-gradient(circle at 50% 38%,#fff3c4 0%,var(--sun) 28%,var(--orange) 62%,#ff7a3d 100%)}
+  header img{width:min(560px,92%);height:auto;position:relative;z-index:2;filter:drop-shadow(0 6px 18px rgba(0,0,0,.12))}
+  header p{font-size:1.25rem;font-weight:600;position:relative;z-index:2}
+  .btn{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;padding:15px 32px;border-radius:999px;font-weight:800;position:relative;z-index:2;transition:transform .2s,background .2s}
+  .btn:hover{transform:translateY(-2px) scale(1.03);background:var(--deep)}
+  .waves{position:absolute;left:0;bottom:-1px;width:100%;height:150px;z-index:1}
+  .waves path{animation:sway 7s ease-in-out infinite alternate}
+  .waves path:nth-child(2){animation-duration:9s}
+  @keyframes sway{to{transform:translateX(-60px)}}
+
+  /* PRECIOS: agua */
+  section{padding:70px 0 90px}
+  .water{background:linear-gradient(180deg,var(--sea) 0%,var(--deep) 100%);color:#fff}
+  h2{font-size:2.2rem;font-weight:900;text-align:center;margin-bottom:6px}
+  .sub{text-align:center;opacity:.9;margin-bottom:40px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+  .card{background:#fff;color:var(--ink);border-radius:22px;padding:30px 24px;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.18);transition:transform .2s}
+  .card:hover{transform:translateY(-4px)}
+  .icon{font-size:2.4rem}
+  .card h3{font-weight:800;font-size:1.1rem;margin-top:6px}
+  .price{font-size:2.5rem;font-weight:900;margin:8px 0 4px;color:var(--deep)}
+  .tag{display:inline-block;background:#fff4d1;color:#8a5a00;font-weight:600;font-size:.85rem;padding:4px 12px;border-radius:999px}
+  .card.top{outline:4px solid var(--sun)}
+  .badge{display:inline-block;background:var(--sun);font-size:.72rem;font-weight:800;letter-spacing:.05em;padding:3px 10px;border-radius:999px;margin-bottom:6px}
+
+  /* CTA: verde */
+  .cta{background:var(--green);color:#fff;text-align:center}
+  .cta .btn{background:#fff;color:var(--ink)}
+  .cta .btn:hover{background:var(--sun)}
+  footer{background:var(--ink);color:#bbb;text-align:center;padding:22px;font-size:.9rem}
 </style>
 </head>
 <body>
-  <header class="wrap">
+  <header>
     <img src="logo.png" alt="La Isla Kayaks - Alquileres">
-    <p>Remá, pedaleá y disfrutá del agua.</p>
+    <p>Remá, pedaleá y disfrutá del agua</p>
     <a class="btn" href="#precios">Ver precios</a>
+    <svg class="waves" viewBox="0 0 1440 150" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="#1fa356" d="M0,70 C240,20 480,120 720,70 C960,20 1200,120 1440,70 L1500,70 L1500,150 L0,150 Z"/>
+      <path fill="#14a3dd" d="M0,100 C240,60 480,140 720,100 C960,60 1200,140 1440,100 L1500,100 L1500,150 L0,150 Z"/>
+    </svg>
   </header>
-  <div class="wave"></div>
 
-  <section id="precios" class="wrap">
-    <h2>Precios</h2>
-    <p class="sub">Todos los turnos son de 40 minutos · Precios en pesos argentinos</p>
-    <div class="grid">
-      <div class="card">
-        <h3>Kayak individual</h3>
-        <div class="price">$15.000</div>
-        <small>1 persona · 40 min</small>
-      </div>
-      <div class="card top">
-        <h3>Kayak doble</h3>
-        <div class="price">$20.000</div>
-        <small>2 personas · 40 min</small>
-      </div>
-      <div class="card">
-        <h3>Bote a pedal</h3>
-        <div class="price">$30.000</div>
-        <small>40 min</small>
+  <section id="precios" class="water">
+    <div class="wrap">
+      <h2>Precios</h2>
+      <p class="sub">Todos los turnos son de 40 minutos · Precios en pesos argentinos</p>
+      <div class="grid">
+        <div class="card">
+          <div class="icon">🛶</div>
+          <h3>Kayak individual</h3>
+          <div class="price">$15.000</div>
+          <span class="tag">1 persona · 40 min</span>
+        </div>
+        <div class="card top">
+          <span class="badge">EL MÁS ELEGIDO</span>
+          <div class="icon">🛶🛶</div>
+          <h3>Kayak doble</h3>
+          <div class="price">$20.000</div>
+          <span class="tag">2 personas · 40 min</span>
+        </div>
+        <div class="card">
+          <div class="icon">🚲</div>
+          <h3>Bote a pedal</h3>
+          <div class="price">$30.000</div>
+          <span class="tag">40 min</span>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="wrap cta">
-    <h2>¿Venís?</h2>
-    <p class="sub">Escribinos y reservá tu turno.</p>
-    <!-- TODO: reemplazar XXXXXXXXXX por el número de WhatsApp (ej: 5491112345678) -->
-    <a class="btn" href="https://wa.me/XXXXXXXXXX?text=Hola!%20Quiero%20alquilar%20un%20kayak" target="_blank" rel="noopener">Reservar por WhatsApp</a>
+  <section class="cta">
+    <div class="wrap">
+      <h2>¿Te sumás?</h2>
+      <p class="sub">Escribinos y reservá tu turno.</p>
+      <!-- TODO: reemplazar XXXXXXXXXX por el número de WhatsApp (ej: 5491112345678) -->
+      <a class="btn" href="https://wa.me/XXXXXXXXXX?text=Hola!%20Quiero%20alquilar%20un%20kayak" target="_blank" rel="noopener">Reservar por WhatsApp</a>
+    </div>
   </section>
 
   <footer>© La Isla Kayaks · Alquileres</footer>
