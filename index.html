@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Isla Kayaks · Alquileres</title>
+<meta name="description" content="Alquiler de kayaks y botes a pedal. Turnos de 40 minutos.">
+<link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#111;--muted:#6b6b6b;--sun:#f6b300;--sea:#1aa7e0;--green:#1fa356;--bg:#fff;--line:#eee}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px}
+  header{min-height:88vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:28px;padding:40px 0}
+  header img{width:min(520px,90%);height:auto}
+  header p{color:var(--muted);font-size:1.1rem}
+  .btn{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;padding:14px 28px;border-radius:999px;font-weight:600}
+  .btn:hover{background:var(--sea)}
+  .wave{height:6px;background:linear-gradient(90deg,var(--sea),var(--green))}
+  section{padding:72px 0}
+  h2{font-size:1.8rem;font-weight:800;text-align:center;margin-bottom:8px}
+  .sub{text-align:center;color:var(--muted);margin-bottom:40px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+  .card{border:1px solid var(--line);border-radius:16px;padding:28px;text-align:center}
+  .card h3{font-weight:600;font-size:1.05rem}
+  .card .price{font-size:2.2rem;font-weight:800;margin:10px 0 2px}
+  .card .price span{font-size:1rem;color:var(--muted);font-weight:400}
+  .card small{color:var(--muted)}
+  .card.top{border-color:var(--sun);box-shadow:0 0 0 2px var(--sun) inset}
+  .cta{text-align:center}
+  footer{border-top:1px solid var(--line);padding:24px 0;text-align:center;color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+  <header class="wrap">
+    <img src="logo.png" alt="La Isla Kayaks - Alquileres">
+    <p>Remá, pedaleá y disfrutá del agua.</p>
+    <a class="btn" href="#precios">Ver precios</a>
+  </header>
+  <div class="wave"></div>
+
+  <section id="precios" class="wrap">
+    <h2>Precios</h2>
+    <p class="sub">Todos los turnos son de 40 minutos · Precios en pesos argentinos</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Kayak individual</h3>
+        <div class="price">$15.000</div>
+        <small>1 persona · 40 min</small>
+      </div>
+      <div class="card top">
+        <h3>Kayak doble</h3>
+        <div class="price">$20.000</div>
+        <small>2 personas · 40 min</small>
+      </div>
+      <div class="card">
+        <h3>Bote a pedal</h3>
+        <div class="price">$30.000</div>
+        <small>40 min</small>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap cta">
+    <h2>¿Venís?</h2>
+    <p class="sub">Escribinos y reservá tu turno.</p>
+    <!-- TODO: reemplazar XXXXXXXXXX por el número de WhatsApp (ej: 5491112345678) -->
+    <a class="btn" href="https://wa.me/XXXXXXXXXX?text=Hola!%20Quiero%20alquilar%20un%20kayak" target="_blank" rel="noopener">Reservar por WhatsApp</a>
+  </section>
+
+  <footer>© La Isla Kayaks · Alquileres</footer>
+</body>
+</html>
