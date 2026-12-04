@@ -43,6 +43,9 @@ Todo se guarda solo en el navegador. Hacé una **copia de seguridad (.json)** an
 - 8 modelos de cartel (Agua, Noche, Deportivo, Claro, Cristal, TV dorado, Humo, Neón) y 8 de zócalo.
 - 8 tipos de letra (Oswald, Montserrat, Bebas Neue, Barlow Condensed y Roboto Condensed van incluidas, licencia OFL).
 - Logo del club organizador en el cartel y en el zócalo.
+- Botón **Programa** (tecla P): grilla aparte con todas las regatas de un día (Sábado, Domingo o todos), con desplazamiento si son muchas.
+- **Movimiento de la grilla** (Diseño): sin movimiento, oleaje suave u oleaje fuerte.
+- Las imágenes se guardan en alta calidad (hasta 2560 px; si son livianas, tal cual).
 - Pestaña **Regatas**: regatas guardadas con nombre y archivos cargados (se pueden borrar enteros).
 - En el `.exe`, OBS puede usar la fuente **Navegador** en `http://localhost:7878/pantalla` (transparencia real).
 
