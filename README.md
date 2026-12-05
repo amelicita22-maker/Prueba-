@@ -43,7 +43,7 @@ Todo se guarda solo en el navegador. Hacé una **copia de seguridad (.json)** an
 - 8 modelos de cartel (Agua, Noche, Deportivo, Claro, Cristal, TV dorado, Humo, Neón) y 8 de zócalo.
 - 8 tipos de letra (Oswald, Montserrat, Bebas Neue, Barlow Condensed y Roboto Condensed van incluidas, licencia OFL).
 - Logo del club organizador en el cartel y en el zócalo.
-- Botón **Programa** (tecla P): grilla aparte con todas las regatas de un día (Sábado, Domingo o todos), con desplazamiento si son muchas.
+- Botones naranjas **Grilla Sábado** y **Grilla Domingo** (arriba): un clic y sale en pantalla la grilla con todas las regatas de ese día (tecla P alterna).
 - **Movimiento de la grilla** (Diseño): sin movimiento, oleaje suave, medio o fuerte. Solo se mueve el fondo del recuadro; las letras quedan quietas.
 - Las imágenes se guardan en alta calidad (hasta 2560 px; si son livianas, tal cual).
 - Pestaña **Regatas**: regatas guardadas con nombre y archivos cargados (se pueden borrar enteros).

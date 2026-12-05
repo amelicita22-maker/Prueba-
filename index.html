@@ -33,6 +33,10 @@ header h1{font-size:16px;margin:0 12px 0 0}
 .seg button:first-child{border-radius:6px 0 0 6px}
 .seg button:last-child{border-radius:0 6px 6px 0;margin-left:-1px}
 .seg button.on{background:var(--acc2);border-color:var(--acc)}
+.dias{display:inline-flex;gap:6px}
+.dias button{background:#7a4a00;border:2px solid #ffb300;color:#fff;font-weight:800;letter-spacing:.5px}
+.dias button:hover{background:#9a5e00}
+.dias button.on{background:#ffb300;color:#1a1200;box-shadow:0 0 0 3px #ffb30055}
 .fuentes{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .fuentes button{display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:8px 10px;white-space:normal;text-align:left}
 .fuentes button .m{font-size:22px;line-height:1.1;text-transform:uppercase}
@@ -207,9 +211,10 @@ body.pantalla.transp{background:transparent}
     <button id="btnPrev" title="Carrera anterior al aire (←)">◀</button>
     <button id="btnNext" title="Siguiente carrera al aire (→)">▶</button>
     <div class="seg" role="group" aria-label="Qué se muestra en pantalla">
-      <button id="vLista" title="Mostrar la lista de canchas">Canchas</button><button id="vZocalo" title="Mostrar el zócalo con la carrera (tecla Z)">Zócalo</button><button id="vImagen" title="Mostrar tus imágenes en lugar de la grilla (pestaña Imágenes)">Imagen</button><button id="vProg" title="Programa del día: todas las regatas del sábado o del domingo en una grilla aparte (tecla P)">Programa</button>
-    </div>
-    <select id="progDia" title="Qué día muestra la grilla del Programa" style="width:auto"></select>
+      <button id="vLista" title="Mostrar la lista de canchas">Canchas</button><button id="vZocalo" title="Mostrar el zócalo con la carrera (tecla Z)">Zócalo</button><button id="vImagen" title="Mostrar tus imágenes en lugar de la grilla (pestaña Imágenes)">Imagen</button></div>
+    <button id="vProg" hidden>Programa</button>
+    <div class="dias" id="diasBtns" role="group" aria-label="Grilla del programa por día"></div>
+    <select id="progDia" hidden></select>
     <button id="btnOcultar" class="btnGrilla sacar" title="Sacar o poner la grilla en la pantalla (tecla G u O)">⏏ Sacar grilla</button>
     <button id="btnPantalla" class="pri" title="Abre la ventana que se captura en OBS">📺 Abrir pantalla</button>
   </div>
@@ -1558,6 +1563,11 @@ function iniciarEditor() {
   document.querySelectorAll(".verGrande2").forEach(b => b.onclick = abrirGrande);
   $("#vgCerrar").onclick = () => { $("#verGrande").hidden = true; $("#vgSvg").innerHTML = "" };
   $("#vgOla").onchange = e => { S.cfg.oleaje = e.target.value; $("#cfOleaje").value = S.cfg.oleaje; cambio(true); pintarGrande() };
+  $("#diasBtns").onclick = e => {
+    const b = e.target.closest("button[data-dia]"); if (!b) return;
+    S.cfg.progDia = b.dataset.dia; S.vista = "programa"; S.oculto = false; guardar(true); pintarAire(); pintarPreview();
+    toast(b.dataset.dia === "*" ? "En pantalla: programa" : "En pantalla: grilla del " + b.dataset.dia.toLowerCase());
+  };
   $("#progDia").onchange = e => { S.cfg.progDia = e.target.value; guardar(true); pintarAire(); pintarPreview() };
   $("#cfOleaje").onchange = e => { S.cfg.oleaje = e.target.value; cambio(true) };
   $("#vImagen").onclick = () => { ponerVista("imagen"); if (!(S.cfg.imagenes || []).some(im => im.donde === "imagen" && im.visible !== false)) aviso("Todavía no hay imágenes para mostrar en lugar de la grilla.\nEn la pestaña 🖼 Imágenes cargá una y en \"Cuándo se muestra\" elegí \"En lugar de la grilla\".") };
@@ -1805,7 +1815,10 @@ function pintarAire() {
   const dias = diasCargados(), dp = diaPrograma(), sd = $("#progDia");
   const opts = dias.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join("") + `<option value="*">${dias.length ? "Todos los días" : "Todas las regatas"}</option>`;
   if (sd.dataset.o !== opts) { sd.innerHTML = opts; sd.dataset.o = opts }
-  sd.value = dp; sd.hidden = S.vista !== "programa";
+  sd.value = dp; sd.hidden = true;
+  const enProg = S.vista === "programa";
+  const btns = (dias.length ? dias : ["*"]).map(d => `<button data-dia="${esc(d)}" class="${enProg && dp === d ? "on" : ""}" title="Poner en pantalla todas las regatas ${d === "*" ? "" : "del " + esc(d.toLowerCase())}">📋 ${d === "*" ? "Programa" : "Grilla " + esc(d)}</button>`).join("");
+  if ($("#diasBtns").innerHTML !== btns) $("#diasBtns").innerHTML = btns;
   if (S.vista === "programa") $("#liveTxt").textContent = "Programa · " + (dp === "*" ? "todas las regatas" : dp);
 }
 function ponerVista(v) { S.vista = v; S.oculto = false; guardar(true); pintarAire(); pintarPreview(); toast(v === "programa" ? "En pantalla: programa del día" : v === "zocalo" ? "En pantalla: zócalo" : v === "imagen" ? "En pantalla: tu imagen" : "En pantalla: canchas") }
