@@ -133,6 +133,11 @@ body.pantalla header,body.pantalla main{display:none}
 body.pantalla #pantalla{display:block;position:fixed;inset:0}
 #pantalla svg{width:100%;height:100%;display:block}
 #pantalla > div{position:absolute;inset:0}
+#verGrande{position:fixed;inset:0;z-index:9000;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px}
+#verGrande[hidden]{display:none}
+#verGrande .vgSvg{width:100%;max-width:calc((100vh - 70px) * 16 / 9);aspect-ratio:16/9}
+#verGrande .vgSvg svg{width:100%;height:100%;display:block}
+#verGrande .vgBar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;color:#fff;font-size:14px}
 .efx{transition:opacity var(--dur,.6s) ease,transform var(--dur,.6s) cubic-bezier(.2,.8,.2,1),clip-path var(--dur,.6s) ease,filter var(--dur,.6s) ease}
 .efx.ef-fundido.fuera{opacity:0}
 .efx.ef-arriba.fuera{transform:translateY(-105%)}
@@ -404,7 +409,7 @@ CLUB DE REGATAS BARADERO
       </div>
       <div class="prevw">
         <div class="card">
-          <h2 id="prevTit">Vista previa (la que estás editando)</h2>
+          <h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="prevTit">Vista previa (la que estás editando)</span> <button class="verGrande2" title="Ver en grande, con movimiento">👁 Ver en grande</button></h2>
           <div class="preview" id="preview"></div>
           <div class="row" style="margin-top:8px"><button class="ok" id="btnPNG2" style="font-size:15px;padding:8px 16px">⬇ Descargar esta imagen (PNG 1920×1080)</button>
             <button class="pri" id="btnVideo" style="font-size:15px;padding:8px 16px" hidden>🎬 Descargar video con la lista subiendo</button></div>
@@ -473,7 +478,7 @@ CLUB DE REGATAS BARADERO
         <div class="row" style="margin-bottom:14px"><div id="logoMini" class="help"></div><button id="btnQuitarLogo">Quitar logo</button></div>
         <p class="help" id="avisoTransl" hidden>💡 Los modelos <b>translúcidos</b> dejan ver la cámara a través del recuadro. Con el fondo verde chroma el recuadro queda teñido de verde: para que queden perfectos usá <b>Fondo: Transparente</b> y, en el programa de Windows, la fuente <b>Navegador</b> de OBS (ver más abajo).</p>
         <div class="row help"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="cfMostrarDia" style="width:auto"> Mostrar el día (Sábado, Domingo…) en el cartel y en el zócalo</label></div>
-        <div class="row" style="margin:4px 0 12px"><label style="width:320px">Movimiento de la grilla <select id="cfOleaje"><option value="no">Sin movimiento (quieta)</option><option value="suave">Oleaje suave</option><option value="medio">Oleaje medio</option><option value="fuerte">Oleaje fuerte</option></select></label><span class="help">Solo se mueve el fondo del recuadro, como olas. Las letras y la grilla quedan quietas.</span></div>
+        <div class="row" style="margin:4px 0 12px"><label style="width:320px">Movimiento de la grilla <select id="cfOleaje"><option value="no">Sin movimiento (quieta)</option><option value="suave">Oleaje suave</option><option value="medio">Oleaje medio</option><option value="fuerte">Oleaje fuerte</option></select></label><button id="btnVerGrande" class="pri" title="Muestra la grilla moviéndose en grande, dentro de esta página (sirve en el teléfono)">👁 Ver en grande</button><span class="help">Solo se mueve el fondo del recuadro, como olas. Las letras y la grilla quedan quietas.</span></div>
         <h2>Efecto al sacar y poner la grilla</h2>
         <p class="help">Elegí uno: se prueba en la vista previa de la derecha. Se usa con el botón <b>Sacar / Poner grilla</b> (o la tecla G), también para el zócalo.</p>
         <div class="fuentes" id="galEfectos"></div>
@@ -529,7 +534,7 @@ CLUB DE REGATAS BARADERO
         <h3>Clubes para autocompletar (uno por línea)</h3>
         <textarea id="cfClubes"></textarea>
       </div>
-      <div class="prevw"><div class="card"><h2>Vista previa</h2><div class="preview" id="preview2"></div></div></div>
+      <div class="prevw"><div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Vista previa <button class="verGrande2" title="Ver en grande, con movimiento">👁 Ver en grande</button></h2><div class="preview" id="preview2"></div></div></div>
     </div>
   </section>
 
@@ -555,6 +560,7 @@ CLUB DE REGATAS BARADERO
 
 <div id="pantalla"><div id="pFondo"></div><div id="pCont"></div><div id="pImgs"></div></div>
 <div class="toast" id="toast"></div>
+<div id="verGrande" hidden><div class="vgSvg" id="vgSvg"></div><div class="vgBar"><select id="vgOla" title="Movimiento de la grilla" style="width:auto"><option value="no">Sin movimiento</option><option value="suave">Oleaje suave</option><option value="medio">Oleaje medio</option><option value="fuerte">Oleaje fuerte</option></select><button id="vgCerrar" class="pri">✕ Cerrar</button><span class="help">En el teléfono, ponelo acostado para verlo más grande.</span></div></div>
 <div id="dlg" class="dlg" hidden><div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="dlgMsg">
   <p id="dlgMsg"></p><input id="dlgIn" hidden>
   <div class="row" style="justify-content:flex-end;margin:0"><button id="dlgNo">Cancelar</button><button class="pri" id="dlgSi">Aceptar</button></div>
@@ -993,7 +999,7 @@ function logoCaja(x, y, s, translucido) {
 const unico = (svg, suf) => svg.replace(/(id="|url\(#)(cielo|gbox|gtit|gnum|ghumo|glow|cb|clist|clogo)\b/g, `$1$2_${suf}`);
 
 /* ---------- Oleaje: solo el fondo del recuadro se mueve como olas (las letras quedan quietas) ---------- */
-const OLEAJES = { suave: { amp: 1, vel: 1, op: 1 }, medio: { amp: 1.5, vel: .7, op: 1.2 }, fuerte: { amp: 2.2, vel: .45, op: 1.4 } };
+const OLEAJES = { suave: { amp: 1.2, vel: .75, op: 1.1 }, medio: { amp: 1.6, vel: .55, op: 1.25 }, fuerte: { amp: 2.2, vel: .4, op: 1.45 } };
 const filaOla = svg => svg;
 const SUAVE3 = 'calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"';
 // una franja ondulada de grosor parejo que corre de costado y sube y baja despacito
@@ -1541,6 +1547,17 @@ function iniciarEditor() {
   $("#vLista").onclick = () => ponerVista("lista");
   $("#vZocalo").onclick = () => ponerVista("zocalo");
   $("#vProg").onclick = () => ponerVista("programa");
+  // ver la grilla en grande dentro de la página (en el teléfono no se pueden abrir ventanas nuevas)
+  const pintarGrande = () => {
+    const c = S.vista === "programa" ? carreraPrograma() : (carrera(S.sel) || ordenadas()[0] || ejemplo());
+    $("#vgSvg").innerHTML = svgVista(c).replace(/(id="|url\(#)([\w-]+)/g, "$1$2_vg");
+    $("#vgOla").value = S.cfg.oleaje || "no";
+  };
+  const abrirGrande = () => { pintarGrande(); $("#verGrande").hidden = false };
+  $("#btnVerGrande").onclick = abrirGrande;
+  document.querySelectorAll(".verGrande2").forEach(b => b.onclick = abrirGrande);
+  $("#vgCerrar").onclick = () => { $("#verGrande").hidden = true; $("#vgSvg").innerHTML = "" };
+  $("#vgOla").onchange = e => { S.cfg.oleaje = e.target.value; $("#cfOleaje").value = S.cfg.oleaje; cambio(true); pintarGrande() };
   $("#progDia").onchange = e => { S.cfg.progDia = e.target.value; guardar(true); pintarAire(); pintarPreview() };
   $("#cfOleaje").onchange = e => { S.cfg.oleaje = e.target.value; cambio(true) };
   $("#vImagen").onclick = () => { ponerVista("imagen"); if (!(S.cfg.imagenes || []).some(im => im.donde === "imagen" && im.visible !== false)) aviso("Todavía no hay imágenes para mostrar en lugar de la grilla.\nEn la pestaña 🖼 Imágenes cargá una y en \"Cuándo se muestra\" elegí \"En lugar de la grilla\".") };
