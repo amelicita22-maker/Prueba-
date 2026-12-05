@@ -1241,11 +1241,19 @@ function svgZocaloBase(c, opt = {}) {
 // Programa del día: todas las regatas de un día (o de todos) en una grilla aparte
 function diasCargados() { return [...new Set(ordenadas().map(c => c.dia || ""))].filter(Boolean) }
 function diaPrograma() { const d = diasCargados(), v = S.cfg.progDia; return v === "*" || d.includes(v) ? v : (d[0] || "*") }
+// un título muy largo va en dos renglones (cortado en un " + " o un espacio cerca de la mitad)
+function partirLargo(t) {
+  if (t.length <= 62) return t;
+  const mid = t.length / 2, cand = [];
+  for (const re of [/ \+ /g, / /g]) { let m; while ((m = re.exec(t))) cand.push(m.index); if (cand.length) break }
+  const i = cand.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+  return i == null ? t : t.slice(0, i).trim() + "/" + t.slice(i).replace(/^\s*/, "").trim();
+}
 function carreraPrograma() {
   const dia = diaPrograma();
   const lanes = ordenadas().filter(c => dia === "*" || (c.dia || "") === dia).map(c => {
     const full = tituloCarrera(c) || "", m = /^(\d+)-\s*(.*)$/.exec(full), n = numCarrera(c);
-    return { d: n < 9999 ? n : null, p: U(m ? m[2] : full).replace(/\//g, " - "), c: U(c.serie || "") + (dia === "*" && c.dia ? " · " + U(c.dia) : "") };
+    return { d: n < 9999 ? n : null, p: partirLargo(U(m ? m[2] : full).replace(/\//g, " - ")), c: U(c.serie || "") + (dia === "*" && c.dia ? " · " + U(c.dia) : "") };
   });
   return { id: "__programa", programa: true, circuito: true, dia: dia === "*" ? "" : dia, lanes };
 }
@@ -1323,13 +1331,14 @@ function escalonadoSVG(c, bx, bw, lY, lH, vis, P = paleta(S.cfg.modelo)) {
   const medir = (fs, apilar) => {
     const fc = Math.round(fs * .8), bw0 = fs * 1.75;
     const blocks = lanes.map(l => {
-      const comps = l.p ? (apilar ? l.p.split("/").map(x => x.trim()).filter(Boolean) : [l.p.split("/").map(x => x.trim()).join(" / ")]) : [];
+      const comps = l.p ? (apilar || c.programa ? l.p.split("/").map(x => x.trim()).filter(Boolean) : [l.p.split("/").map(x => x.trim()).join(" / ")]) : [];
       const h = Math.max(comps.length * fs * 1.12 + (l.c ? fc * 1.18 : 0), fs * 1.5) + fs * .42;
       return { ...l, comps, h };
     });
     const total = blocks.reduce((a, b) => a + b.h, 0);
     const maxW = bw - 60 - bw0 - 50;
-    const anchoOk = blocks.every(b => b.comps.every(t => ancho(t, fs) <= maxW) && ancho(b.c, fc) <= maxW);
+    const tol = c.programa ? maxW * 1.35 : maxW;   // en el programa un título largo se aprieta un poco en vez de achicar toda la lista
+    const anchoOk = blocks.every(b => b.comps.every(t => ancho(t, fs) <= tol) && ancho(b.c, fc) <= tol);
     return { fs, fc, bw0, blocks, total, maxW, anchoOk };
   };
   let L = null, extra;
