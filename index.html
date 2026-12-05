@@ -473,7 +473,7 @@ CLUB DE REGATAS BARADERO
         <div class="row" style="margin-bottom:14px"><div id="logoMini" class="help"></div><button id="btnQuitarLogo">Quitar logo</button></div>
         <p class="help" id="avisoTransl" hidden>💡 Los modelos <b>translúcidos</b> dejan ver la cámara a través del recuadro. Con el fondo verde chroma el recuadro queda teñido de verde: para que queden perfectos usá <b>Fondo: Transparente</b> y, en el programa de Windows, la fuente <b>Navegador</b> de OBS (ver más abajo).</p>
         <div class="row help"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="cfMostrarDia" style="width:auto"> Mostrar el día (Sábado, Domingo…) en el cartel y en el zócalo</label></div>
-        <div class="row" style="margin:4px 0 12px"><label style="width:320px">Movimiento de la grilla <select id="cfOleaje"><option value="no">Sin movimiento (quieta)</option><option value="suave">Oleaje suave</option><option value="fuerte">Oleaje fuerte</option></select></label><span class="help">Las filas se mecen como olas, la grilla flota y corren olas por abajo.</span></div>
+        <div class="row" style="margin:4px 0 12px"><label style="width:320px">Movimiento de la grilla <select id="cfOleaje"><option value="no">Sin movimiento (quieta)</option><option value="suave">Oleaje suave</option><option value="medio">Oleaje medio</option><option value="fuerte">Oleaje fuerte</option></select></label><span class="help">Solo se mueve el fondo del recuadro, como olas. Las letras y la grilla quedan quietas.</span></div>
         <h2>Efecto al sacar y poner la grilla</h2>
         <p class="help">Elegí uno: se prueba en la vista previa de la derecha. Se usa con el botón <b>Sacar / Poner grilla</b> (o la tecla G), también para el zócalo.</p>
         <div class="fuentes" id="galEfectos"></div>
@@ -992,32 +992,28 @@ function logoCaja(x, y, s, translucido) {
 // cada modelo usa nombres internos propios, así varios dibujos pueden convivir en la misma página
 const unico = (svg, suf) => svg.replace(/(id="|url\(#)(cielo|gbox|gtit|gnum|ghumo|glow|cb|clist|clogo)\b/g, `$1$2_${suf}`);
 
-/* ---------- Oleaje: la grilla se mece, flota y corren olas por abajo ---------- */
-const OLEAJES = { suave: { fila: 3, flota: 6, gira: .3, op: .16, alto: 16, dur: 1 }, fuerte: { fila: 7, flota: 13, gira: .8, op: .26, alto: 26, dur: .75 } };
-var FILA_OLA = 0;
-const SUAVE4 = 'calcMode="spline" keyTimes="0;.25;.5;.75;1" keySplines=".45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1"';
-// cada fila sube y baja un poquito, con un retraso respecto de la anterior (parece una ola que pasa)
-function filaOla(svg, i) {
-  if (!FILA_OLA) return svg;
-  const a = FILA_OLA;
-  return `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 ${-a};0 0;0 ${a};0 0" dur="3.2s" begin="${(-i * .3).toFixed(2)}s" repeatCount="indefinite" ${SUAVE4}/>${svg}</g>`;
+/* ---------- Oleaje: solo el fondo del recuadro se mueve como olas (las letras quedan quietas) ---------- */
+const OLEAJES = { suave: { amp: 1, vel: 1, op: 1 }, medio: { amp: 1.5, vel: .7, op: 1.2 }, fuerte: { amp: 2.2, vel: .45, op: 1.4 } };
+const filaOla = svg => svg;
+const SUAVE3 = 'calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"';
+// una franja ondulada de grosor parejo que corre de costado y sube y baja despacito
+function bandaOla(bx, bw, y, a, lam, grosor, color, op, dur, dir) {
+  const x0 = bx - lam * 2, n = Math.ceil((bw + lam * 4) / lam), x1 = x0 + n * lam;
+  let d = `M${x0} ${y}`;
+  for (let k = 0; k < n; k++) d += ` q${lam / 4} ${-a} ${lam / 2} 0 t${lam / 2} 0`;
+  d += ` L${x1} ${y + grosor}`;
+  for (let k = 0; k < n; k++) d += ` q${-lam / 4} ${a} ${-lam / 2} 0 t${-lam / 2} 0`;
+  d += " Z";
+  const sube = Math.max(2, a * .45);
+  return `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 ${-sube};0 0" dur="${(dur * 1.4).toFixed(2)}s" repeatCount="indefinite" ${SUAVE3}/>` +
+    `<path d="${d}" fill="${color}" fill-opacity="${op.toFixed(3)}"><animateTransform attributeName="transform" type="translate" values="0 0;${dir * lam} 0" dur="${dur.toFixed(2)}s" repeatCount="indefinite"/></path></g>`;
 }
-// toda la grilla flota y se balancea despacito, como un cartel sobre el agua
-function flotar(svg, o) {
-  return `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 ${-o.flota};0 0;0 ${o.flota * .6};0 0" dur="${(5 * o.dur).toFixed(2)}s" repeatCount="indefinite" ${SUAVE4}/>` +
-    `<g><animateTransform attributeName="transform" type="rotate" values="0 ${W / 2} ${H / 2};${-o.gira} ${W / 2} ${H / 2};0 ${W / 2} ${H / 2};${o.gira} ${W / 2} ${H / 2};0 ${W / 2} ${H / 2}" dur="${(8 * o.dur).toFixed(2)}s" repeatCount="indefinite" ${SUAVE4}/>${svg}</g></g>`;
-}
-// dos capas de olas que corren por el fondo del recuadro, en sentidos opuestos
+// olas del fondo del recuadro de la lista (modelos que no son "Agua")
 function olasSVG(bx, bw, lY, lH, P, o) {
-  const col = P.m === "agua" || P.m === "cristal" || P.m === "humo" ? "#ffffff" : P.acento;
-  const capa = (lam, a, y, op, dur, dir) => {
-    let d = `M${bx - lam * 2} ${y}`;
-    for (let x = bx - lam * 2; x < bx + bw + lam * 2; x += lam) d += ` q${lam / 4} ${-a} ${lam / 2} 0 t${lam / 2} 0`;
-    d += ` V${lY + lH + 20} H${bx - lam * 2} Z`;
-    return `<path d="${d}" fill="${col}" fill-opacity="${op}"><animateTransform attributeName="transform" type="translate" values="0 0;${dir * lam} 0" dur="${dur}s" repeatCount="indefinite"/></path>`;
-  };
-  const y = lY + lH - 34;
-  return capa(320, o.alto, y - o.alto * 1.6, o.op * .55, (7 * o.dur).toFixed(2), -1) + capa(240, o.alto * .8, y, o.op, (5 * o.dur).toFixed(2), 1);
+  const col = P.m === "cristal" || P.m === "humo" ? "#ffffff" : P.acento, op = (P.m === "claro" || P.m === "deportivo" ? .10 : .13) * o.op;
+  return bandaOla(bx, bw, lY + lH * .38, 12 * o.amp, 420, lH * .07, col, op * .6, 11 * o.vel, 1) +
+    bandaOla(bx, bw, lY + lH * .66, 14 * o.amp, 340, lH * .09, col, op * .8, 8 * o.vel, -1) +
+    bandaOla(bx, bw, lY + lH - 60, 16 * o.amp, 280, 90, col, op, 6 * o.vel, 1);
 }
 
 /* ---------- Cartel (lista de canchas) ---------- */
@@ -1029,9 +1025,7 @@ function svgCartelBase(c, opt = {}) {
   const { bw, bx, lY, lH } = geometria(), tY = 52, tH = 135;
   const T = partesTitulo(c);
   const ola = opt.estatico || opt.parte ? null : OLEAJES[cf.oleaje];
-  FILA_OLA = ola ? ola.fila : 0;
   const L = listaDe(c, bx, bw, lY, lH, P);
-  FILA_OLA = 0;
   const ls = tH - 28, ml = cf.logo && modelo !== "agua" ? ls + 24 : 0;   // lugar para el logo en la banda del título
   let logo = "";
   if (cf.logo && modelo === "agua") {
@@ -1088,10 +1082,10 @@ function svgCartelBase(c, opt = {}) {
     marco = `<clipPath id="cb"><rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="34"/><rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="48"/></clipPath>
       <rect x="${bx}" y="${tY}" width="${bw}" height="${tH}" rx="34" fill="url(#gtit)" stroke="${esc(cf.c2)}" stroke-width="4"/>
       <rect x="${bx}" y="${lY}" width="${bw}" height="${lH}" rx="48" fill="url(#gbox)" stroke="${esc(cf.c2)}" stroke-width="4"/>
-      <g clip-path="url(#cb)" opacity=".55">
+      <g clip-path="url(#cb)" opacity=".55">${ola ? bandaOla(bx, bw, lY + lH * .36, 26 * ola.amp, 620, lH * .10, "#fff", .7, 12 * ola.vel, 1) + bandaOla(bx, bw, lY + lH * .66, 22 * ola.amp, 520, lH * .06, "#fff", .45, 9 * ola.vel, -1) + bandaOla(bx, bw, tY + tH * .72, 14 * ola.amp, 460, tH * .5, "#fff", .35, 10 * ola.vel, 1) : `
        <path d="M${bx} ${lY + lH * .42} C ${bx + bw * .3} ${lY + lH * .30}, ${bx + bw * .6} ${lY + lH * .55}, ${bx + bw} ${lY + lH * .40} L ${bx + bw} ${lY + lH * .50} C ${bx + bw * .6} ${lY + lH * .66}, ${bx + bw * .3} ${lY + lH * .40}, ${bx} ${lY + lH * .52} Z" fill="#fff" opacity=".7"/>
        <path d="M${bx} ${lY + lH * .70} C ${bx + bw * .35} ${lY + lH * .60}, ${bx + bw * .65} ${lY + lH * .82}, ${bx + bw} ${lY + lH * .66} L ${bx + bw} ${lY + lH * .72} C ${bx + bw * .65} ${lY + lH * .88}, ${bx + bw * .35} ${lY + lH * .66}, ${bx} ${lY + lH * .78} Z" fill="#fff" opacity=".45"/>
-       <path d="M${bx} ${tY + tH * .55} C ${bx + bw * .3} ${tY + tH * .95}, ${bx + bw * .6} ${tY + tH * .45}, ${bx + bw} ${tY + tH * .85} L ${bx + bw} ${tY + tH} L ${bx} ${tY + tH} Z" fill="#fff" opacity=".35"/>
+       <path d="M${bx} ${tY + tH * .55} C ${bx + bw * .3} ${tY + tH * .95}, ${bx + bw * .6} ${tY + tH * .45}, ${bx + bw} ${tY + tH * .85} L ${bx + bw} ${tY + tH} L ${bx} ${tY + tH} Z" fill="#fff" opacity=".35"/>`}
       </g>`;
     const t1 = (T.num ? T.num + "- " : "") + T.texto, t2 = T.serie, tmax = bw - 150;
     let tfs = 46; while (tfs > 24 && (ancho(t1, tfs) > tmax || ancho(t2, tfs) > tmax)) tfs--;
@@ -1109,10 +1103,10 @@ function svgCartelBase(c, opt = {}) {
     }
     const r = P.rx ? P.rx - 2 : 0;
     lista = `<clipPath id="clist"><rect x="${bx + 3}" y="${lY + 3}" width="${bw - 6}" height="${lH - 6}" rx="${r}"/></clipPath>
-      <g clip-path="url(#clist)">${ola ? olasSVG(bx, bw, lY, lH, P, ola) : ""}<g fill="${esc(P.texto)}">${anim}${L.svg}</g></g>`;
+      <g clip-path="url(#clist)">${ola && modelo !== "agua" ? olasSVG(bx, bw, lY, lH, P, ola) : ""}<g fill="${esc(P.texto)}">${anim}${L.svg}</g></g>`;
   }
   const cuerpo = `${marco}${titulo}${lista}${opt.parte === "base" ? "" : logo}`;
-  return `${abreSVG()}${defs}${bg}<g transform="${trCartel()}">${ola ? flotar(cuerpo, ola) : cuerpo}</g>${opt.parte === "base" ? "" : imagenesSVG(opt, "cartel")}</svg>`;
+  return `${abreSVG()}${defs}${bg}<g transform="${trCartel()}">${cuerpo}</g>${opt.parte === "base" ? "" : imagenesSVG(opt, "cartel")}</svg>`;
 }
 
 /* ---------- Zócalo (franja de abajo con la carrera que se corre) ---------- */
