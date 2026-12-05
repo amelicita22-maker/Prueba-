@@ -1763,7 +1763,8 @@ function pintarPreview() {
   $("#btnPNG2").textContent = S.vista === "zocalo" ? "⬇ Descargar el zócalo (PNG 1920×1080)" : "⬇ Descargar esta imagen (PNG 1920×1080)";
   if ($("#v-config").classList.contains("on")) {
     const cc = (S.vista === "programa" ? null : c) || ordenadas()[0] || ejemplo();
-    $("#preview2").innerHTML = `<div class="capa">${svgVista(cc, { oculto: true, estatico: true })}</div><div class="capa efx ef-${S.cfg.efecto || "fundido"}" id="prevCont" style="--dur:${durEfecto()}">${svgVista(cc, { sinFondo: true, estatico: true })}</div>`;
+    const p2 = t => t.replace(/(id="|url\(#)([\w-]+)/g, "$1$2_p2");   // nombres propios: no chocan con la vista previa de la otra pestaña
+    $("#preview2").innerHTML = `<div class="capa">${p2(svgVista(cc, { oculto: true, estatico: true }))}</div><div class="capa efx ef-${S.cfg.efecto || "fundido"}" id="prevCont" style="--dur:${durEfecto()}">${p2(svgVista(cc, { sinFondo: true, estatico: S.vista === "zocalo" }))}</div>`;
     pintarGalerias();
   }
 }
